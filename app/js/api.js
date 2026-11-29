@@ -83,6 +83,8 @@
       store(null);
     },
     sync(body) { return authed('/sync', { method: 'POST', body }); },
+    // Numa на Gemini: вопрос + краткая сводка → { lead, facts[], next }
+    numa(q, lang, ctx) { return authed('/numa', { method: 'POST', body: { q, lang, ctx } }); },
     // Остальные запросы (семья, почта, уведомления, курсы): call — с токеном, pub — без
     call(path, opts) { return authed(path, opts); },
     pub(path, opts) { return raw(path, opts); },

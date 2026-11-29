@@ -25,6 +25,7 @@ public class Intent implements android.os.Parcelable {
     public Intent putExtra(String name, String value) { throw new RuntimeException("stub"); }
     public Intent putExtra(String name, String[] value) { throw new RuntimeException("stub"); }
     public String getStringExtra(String name) { throw new RuntimeException("stub"); }
+    public java.util.ArrayList<String> getStringArrayListExtra(String name) { throw new RuntimeException("stub"); }
     public Uri getData() { throw new RuntimeException("stub"); }
     public String getAction() { throw new RuntimeException("stub"); }
     public String getType() { throw new RuntimeException("stub"); }

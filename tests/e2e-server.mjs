@@ -278,6 +278,14 @@ console.log('12. Версия 1.3: почта для восстановлени�
   await E.page.waitForSelector('.safe-v');
   ok((await E.page.locator('.toast-in').innerText()).includes('Пароль изменён'), 'новый пароль установлен, вход выполнен');
   ok(await E.state(() => window.NZ.app.state.loans.some((l) => l.name === 'Диван 0-0-12')), 'после сброса пароля данные (и рассрочка) на месте');
+
+  // Numa: ключа Gemini на сервере нет → отвечает локальная Numa, без ошибок
+  await E.page.evaluate(() => { location.hash = 'numa'; });
+  await E.page.waitForSelector('#q');
+  await E.page.fill('#q', 'что выгоднее — ипотека или аренда?');
+  await E.page.locator('.chat-form [type="submit"]').click();
+  await E.page.waitForSelector('text=Я понимаю вопросы о бюджете');
+  ok(await E.page.locator('.ai-tag').count() === 0, 'без ключа Gemini: локальная подсказка, сервер ответил ai:false');
   await E.ctx.close(); await F.ctx.close();
 }
 

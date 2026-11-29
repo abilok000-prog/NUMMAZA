@@ -24,6 +24,7 @@
     home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z',
     env: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 7l9 6 9-6',
     numa: 'M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z',
+    mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7',
     goal: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z',
     upload: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4',
     plus: 'M12 5v14M5 12h14',
@@ -508,25 +509,75 @@
     return '<div class="chat"><header class="page-head"><div class="row-gap"><span class="numa-ava" aria-hidden="true">' + icon('numa') + '</span><div><h1 class="h3">Numa</h1><span class="small muted">' + esc(t('numa.knows', t('c.ops', S.txs.length))) + '</span></div></div>' + (S.chat.length ? '<button type="button" class="link small" data-a="clearChat">' + esc(t('numa.clear')) + '</button>' : '') + '</header>' +
       '<div class="chat-log" id="chatlog" aria-live="polite">' + msgs.map((m, i) => m.role === 'user' ? '<div class="msg msg-u">' + esc(m.text) + '</div>' : ansHtml(m.ans, i)).join('') + (ui.thinking ? '<div class="msg msg-n thinking">' + esc(t('numa.thinking')) + '</div>' : '') + '</div>' +
       '<div class="chips" role="group" aria-label="' + esc(t('numa.try')) + '">' + t('numa.chips').map((c, i) => '<button type="button" class="chip-btn" data-a="ask" data-v="' + i + '">' + esc(c) + '</button>').join('') + '</div>' +
-      '<form class="chat-form" data-form="chat"><label for="q" class="sr">' + esc(t('numa.ph')) + '</label><input id="q" name="q" autocomplete="off" placeholder="' + esc(t('numa.ph')) + '"><button class="icon-btn icon-btn-primary" type="submit" aria-label="' + esc(t('numa.send')) + '">' + icon('send') + '</button></form></div>';
+      '<form class="chat-form" data-form="chat"><label for="q" class="sr">' + esc(t('numa.ph')) + '</label><input id="q" name="q" autocomplete="off" placeholder="' + esc(ui.listening ? t('numa.listening') : t('numa.ph')) + '">' +
+      (voiceAvailable() ? '<button class="icon-btn mic-btn' + (ui.listening ? ' listening' : '') + '" type="button" data-a="mic" aria-pressed="' + !!ui.listening + '" aria-label="' + esc(ui.listening ? t('numa.listening') : t('numa.mic')) + '">' + icon('mic') + '</button>' : '') +
+      '<button class="icon-btn icon-btn-primary" type="submit" aria-label="' + esc(t('numa.send')) + '">' + icon('send') + '</button></form></div>';
   }
   function ansHtml(a, i) {
     if (!a) return '';
-    return '<div class="msg msg-n"><p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
+    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai')) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
       (a.action && !a.done ? '<button type="button" class="btn btn-primary btn-sm" data-a="numaAct" data-v="' + i + '">' + esc(a.action.label) + '</button>' : '') +
       (a.basis ? '<details class="basis"><summary>' + esc(t('numa.basis')) + '</summary><p class="small muted">' + esc(t('numa.basisT', t('c.ops', a.basis.n), NZ.fmtDate(a.basis.from), NZ.fmtDate(a.basis.to))) + '</p></details>' : '') + '</div>';
+  }
+  // Можно ли спросить Numa на Gemini: вход на сервер есть и ключ на сервере задан
+  let aiOn = null;
+  async function aiReady() {
+    if (!SERVER() || !NZ.api.hasSession()) return false;
+    if (aiOn === null) { try { aiOn = !!(await NZ.api.pub('/numa/status')).ai; } catch (e) { return false; } }
+    return aiOn;
+  }
+  async function askAi(text, local) {
+    if (!local.unknown || !(await aiReady())) return local;
+    try {
+      const r = await NZ.api.numa(text, NZ.lang, NZ.numaContext(S, today()));
+      if (!r || !r.lead) return local;
+      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: null, basis: null, ai: true };
+    } catch (e) {
+      if (e.code === 'ai_off') aiOn = false;
+      return local;
+    }
   }
   function ask(text) {
     if (!text.trim()) return;
     S.chat.push({ role: 'user', text });
     ui.thinking = true; commit();
-    setTimeout(() => {
+    const local = NZ.numaAnswer(S, text, today());
+    Promise.all([askAi(text, local), new Promise((ok) => setTimeout(ok, 350))]).then(([ans]) => {
       ui.thinking = false;
-      S.chat.push({ role: 'numa', ans: NZ.numaAnswer(S, text, today()) });
+      S.chat.push({ role: 'numa', ans });
       S.chat = S.chat.slice(-60);
       commit();
       const q = document.getElementById('q'); if (q) q.focus();
-    }, 350);
+    });
+  }
+
+  /* Голосовой ввод: в браузере — Web Speech API, в APK — распознавание Google через мост */
+  const SPEECH_LANG = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-US' };
+  const webSpeech = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const nativeSpeech = () => (window.NummazaNative && typeof window.NummazaNative.speech === 'function' ? window.NummazaNative : null);
+  const voiceAvailable = () => !!(nativeSpeech() || webSpeech());
+  function heard(text) {
+    ui.listening = false;
+    const v = String(text || '').trim();
+    if (!v) { render(); toast(t('numa.micNone')); return; }
+    if (ui.route === 'numa') ask(v); else render();
+  }
+  NZ.onSpeech = function (text) { heard(text); };
+  function listen() {
+    if (ui.listening) return;
+    const lang = SPEECH_LANG[NZ.lang] || 'ru-RU';
+    const n = nativeSpeech();
+    if (n) { ui.listening = true; render(); try { n.speech(lang); } catch (e) { heard(''); } return; }
+    const R = webSpeech();
+    if (!R) return;
+    const rec = new R();
+    rec.lang = lang; rec.interimResults = false; rec.maxAlternatives = 1;
+    let got = '';
+    rec.onresult = (e) => { got = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || ''; };
+    rec.onerror = (e) => { if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) { got = ''; ui.listening = false; render(); toast(t('numa.micDenied')); rec.onend = null; } };
+    rec.onend = () => heard(got);
+    ui.listening = true; render();
+    try { rec.start(); } catch (e) { heard(''); }
   }
 
   /* ================= ВЫПИСКИ ================= */
@@ -1079,6 +1130,7 @@
     envRemove(el) { const before = snapshot(); delete S.envelopes[el.dataset.v]; ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); },
     envMove(el) { const before = snapshot(); const v = +el.dataset.v; S.envelopes[el.dataset.from] = Math.max(0, (S.envelopes[el.dataset.from] || 0) - v); S.envelopes[el.dataset.to] = (S.envelopes[el.dataset.to] || 0) + v; NZ.save(S); render(); toast(t('env.moved', M(v)), restore(before)); },
     ask(el) { ask(t('numa.chips')[+el.dataset.v]); },
+    mic() { listen(); },
     numaAct(el) {
       const m = S.chat[+el.dataset.v]; const a = m && m.ans && m.ans.action; if (!a) return;
       if (a.kind === 'go') return go(a.to);

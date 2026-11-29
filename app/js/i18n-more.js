@@ -6,7 +6,8 @@
   const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 
   const ru = {
-    prof: { more: 'Ещё', version: 'NUMMAZA 1.3 · данные хранятся на устройстве' },
+    prof: { more: 'Ещё', version: 'NUMMAZA 1.4 · данные хранятся на устройстве' },
+    numa: { ai: 'Ответ Gemini', mic: 'Спросить голосом', listening: 'Слушаю…', micDenied: 'Нет доступа к микрофону — разрешите его в настройках', micNone: 'Не расслышала, попробуйте ещё раз' },
     wal: { title: 'Кошелёк', net: 'Мои деньги за вычетом долгов', netSub: (a, d) => 'На счетах ' + a + ' · рассрочки и кредиты ' + d, emptyHome: 'Счета, наличные, валюта и рассрочки Kaspi Red, 0-0-12 в одном месте. Платежи по рассрочкам вычитаются из «Сегодня можно».', open: 'Открыть', onAccounts: 'На счетах' },
     acc: {
       title: 'Счета', add: 'Добавить', new: 'Новый счёт', empty: 'Добавьте карту, наличные или депозит — увидите, сколько у вас денег всего, в том числе в долларах и рублях.',
@@ -66,7 +67,10 @@
       leave: 'Выйти из семьи', leaveText: 'Ваши общие траты удалятся из семейного бюджета, личные данные останутся.', leaveYes: 'Выйти', month: 'Общие траты за месяц',
       mark: (n) => 'Семейная трата (' + n + ')', badCode: 'Код не подошёл или устарел', full: 'В семье уже 8 человек', already: 'Вы уже в семье', created: 'Семья создана — пригласите близких', joined: 'Вы в семье!'
     },
-    news: { v1_3: [
+    news: { v1_4: [
+      'Numa стала умнее: на вопросы, которые она раньше не понимала, отвечает Gemini. Нужен вход в аккаунт; отправляется только краткая сводка — суммы по категориям и цели, без отдельных операций.',
+      'Голосовой ввод: нажмите микрофон в чате и спросите по-русски, по-казахски или по-английски.'
+    ], v1_3: [
       'Рассрочки и кредиты: Kaspi Red, 0-0-12 и другие. NUMMAZA помнит график, напоминает о платеже и заранее учитывает его в «Сегодня можно».',
       'Кошелёк: карты, наличные и депозиты, в том числе в долларах, евро и рублях по курсу Нацбанка.',
       'Вход по PIN-коду и отпечатку пальца или Face ID.',
@@ -78,7 +82,8 @@
   };
 
   const kk = {
-    prof: { more: 'Тағы', version: 'NUMMAZA 1.3 · деректер құрылғыда сақталады' },
+    prof: { more: 'Тағы', version: 'NUMMAZA 1.4 · деректер құрылғыда сақталады' },
+    numa: { ai: 'Gemini жауабы', mic: 'Дауыспен сұрау', listening: 'Тыңдап тұрмын…', micDenied: 'Микрофонға рұқсат жоқ — баптауларда рұқсат етіңіз', micNone: 'Естімей қалдым, қайталап көріңіз' },
     wal: { title: 'Әмиян', net: 'Қарыздарды шегергендегі ақшам', netSub: (a, d) => 'Шоттарда ' + a + ' · бөліп төлеу мен несие ' + d, emptyHome: 'Шоттар, қолма-қол ақша, валюта және Kaspi Red, 0-0-12 бөліп төлеулері бір жерде. Бөліп төлеу төлемдері «Бүгін жұмсауға болады» сомасынан шегеріледі.', open: 'Ашу', onAccounts: 'Шоттарда' },
     acc: {
       title: 'Шоттар', add: 'Қосу', new: 'Жаңа шот', empty: 'Картаны, қолма-қол ақшаны немесе депозитті қосыңыз — барлық ақшаңыз, оның ішінде доллар мен рубльдегісі көрінеді.',
@@ -138,7 +143,10 @@
       leave: 'Отбасынан шығу', leaveText: 'Ортақ шығындарыңыз отбасылық бюджеттен жойылады, жеке деректер қалады.', leaveYes: 'Шығу', month: 'Айдағы ортақ шығындар',
       mark: (n) => 'Отбасылық шығын (' + n + ')', badCode: 'Код жарамсыз немесе мерзімі өткен', full: 'Отбасында 8 адам бар', already: 'Сіз отбасындасыз', created: 'Отбасы құрылды — жақындарыңызды шақырыңыз', joined: 'Сіз отбасындасыз!'
     },
-    news: { v1_3: [
+    news: { v1_4: [
+      'Numa ақылдырақ болды: бұрын түсінбеген сұрақтарға Gemini жауап береді. Аккаунтқа кіру керек; тек қысқа шолу жіберіледі — санаттар бойынша сомалар мен мақсаттар, жеке операцияларсыз.',
+      'Дауыспен енгізу: чаттағы микрофонды басып, орысша, қазақша немесе ағылшынша сұраңыз.'
+    ], v1_3: [
       'Бөліп төлеу мен несиелер: Kaspi Red, 0-0-12 және басқалар. NUMMAZA кестені есте сақтайды, төлемді еске салады және оны «Бүгін жұмсауға болады» сомасында алдын ала ескереді.',
       'Әмиян: карталар, қолма-қол ақша және депозиттер, оның ішінде Ұлттық банк бағамы бойынша доллар, еуро және рубльмен.',
       'PIN-кодпен және саусақ ізімен немесе Face ID арқылы кіру.',
@@ -150,7 +158,8 @@
   };
 
   const en = {
-    prof: { more: 'More', version: 'NUMMAZA 1.3 · data stays on your device' },
+    prof: { more: 'More', version: 'NUMMAZA 1.4 · data stays on your device' },
+    numa: { ai: 'Answer by Gemini', mic: 'Ask by voice', listening: 'Listening…', micDenied: 'No microphone access — allow it in settings', micNone: 'I didn’t catch that, please try again' },
     wal: { title: 'Wallet', net: 'My money minus debts', netSub: (a, d) => 'Accounts ' + a + ' · installments and loans ' + d, emptyHome: 'Accounts, cash, foreign currency and Kaspi Red / 0-0-12 installments in one place. Installment payments are set aside from “Safe to spend”.', open: 'Open', onAccounts: 'In accounts' },
     acc: {
       title: 'Accounts', add: 'Add', new: 'New account', empty: 'Add a card, cash or a deposit to see how much money you have in total, including dollars and rubles.',
@@ -210,7 +219,10 @@
       leave: 'Leave family', leaveText: 'Your shared expenses will be removed from the family budget; personal data stays.', leaveYes: 'Leave', month: 'Shared spending this month',
       mark: (n) => 'Family expense (' + n + ')', badCode: 'The code is wrong or expired', full: 'The family already has 8 members', already: 'You are already in a family', created: 'Family created — invite your loved ones', joined: 'You joined the family!'
     },
-    news: { v1_3: [
+    news: { v1_4: [
+      'Numa got smarter: Gemini answers the questions she didn’t understand before. Requires signing in; only a short summary is sent — totals by category and goals, no individual transactions.',
+      'Voice input: tap the microphone in the chat and ask in Russian, Kazakh or English.'
+    ], v1_3: [
       'Installments and loans: Kaspi Red, 0-0-12 and more. NUMMAZA keeps the schedule, reminds you before a payment and sets it aside in “Safe to spend”.',
       'Wallet: cards, cash and deposits, including dollars, euros and rubles at the National Bank rate.',
       'Unlock with a PIN code and fingerprint or Face ID.',

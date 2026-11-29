@@ -283,15 +283,15 @@ await page.evaluate(() => {
 });
 ok(await page.evaluate(() => window.__pushLeft) === 2, 'строка выписки заменяет такую же операцию из уведомления');
 
-console.log('\n17. Версия 1.3 и «Что нового»');
+console.log('\n17. Версия 1.4 и «Что нового»');
 await page.evaluate(() => { location.hash = 'profile'; });
 await page.waitForSelector('[data-a="news"]');
-ok((await text()).includes('NUMMAZA 1.3'), 'в профиле версия 1.3');
+ok((await text()).includes('NUMMAZA 1.4'), 'в профиле версия 1.4');
 await page.locator('[data-a="news"]').click();
 await page.waitForSelector('.news li');
 ok(await page.locator('#sheet-h').innerText() === 'Что нового', 'открылся лист «Что нового»');
-ok(await page.locator('.news li').count() === 7, 'в списке 7 изменений версии 1.3');
-ok(await page.evaluate(() => ['kk', 'en'].every((l) => { const p = window.NZ.lang; window.NZ.lang = l; const r = window.NZ.t('news.v1_3'); window.NZ.lang = p; return Array.isArray(r) && r.length === 7; })), 'список изменений переведён на казахский и английский');
+ok(await page.locator('.news li').count() === 2, 'в списке 2 изменения версии 1.4');
+ok(await page.evaluate(() => ['kk', 'en'].every((l) => { const p = window.NZ.lang; window.NZ.lang = l; const r = window.NZ.t('news.v1_4'); window.NZ.lang = p; return Array.isArray(r) && r.length === 2; })), 'список изменений переведён на казахский и английский');
 await page.locator('.sheet [data-a="closeSheet"].btn').click();
 ok(await page.locator('.news').count() === 0, '«Понятно» закрывает лист');
 
@@ -392,6 +392,56 @@ ok(true, 'верный PIN открывает приложение');
 await page.evaluate(() => { location.hash = 'profile'; });
 await page.locator('[data-a="pinToggle"]').click();
 ok(await page.evaluate(() => !window.NZ.app.state.lock), 'PIN можно выключить');
+
+console.log('\n20. Numa: Gemini и голосовой ввод');
+// Сервер подменён: вход есть, ключ Gemini задан
+await page.evaluate(() => {
+  window.__numaCalls = [];
+  Object.assign(window.NZ.api, {
+    enabled: () => true, hasSession: () => true,
+    pub: async (path) => (path === '/numa/status' ? { ai: true } : {}),
+    numa: async (q, lang, ctx) => { window.__numaCalls.push({ q, lang, ctx }); return { lead: 'Gemini: можно купить ноутбук через 4 месяца', facts: ['Свободно в месяц ≈ 60 000 ₸'], next: 'Создайте цель «Ноутбук»' }; },
+    sync: async () => ({ cursor: 0, changes: [] })
+  });
+  location.hash = 'numa';
+});
+await page.waitForSelector('#q');
+await page.fill('#q', 'что выгоднее — ипотека или аренда?');
+await page.locator('.chat-form [type="submit"]').click();
+await page.waitForSelector('.ai-tag');
+ok((await page.locator('.chat-log').innerText()).includes('Gemini: можно купить ноутбук'), 'непонятый вопрос — ответ Gemini с пометкой');
+const call = await page.evaluate(() => window.__numaCalls[0]);
+ok(call && call.lang === 'ru' && call.ctx && typeof call.ctx.spent === 'number' && call.ctx.byCategory, 'в Gemini уходит вопрос, язык и сводка');
+ok(!JSON.stringify(call.ctx).includes('"txs"') && JSON.stringify(call.ctx).length <= 4096, 'сводка без операций и не больше 4 КБ');
+const nBefore = await page.locator('.msg-n').count();
+await page.fill('#q', 'сколько я трачу на такси?');
+await page.locator('.chat-form [type="submit"]').click();
+await page.waitForFunction((n) => document.querySelectorAll('.msg-n').length > n && !document.querySelector('.thinking'), nBefore);
+ok(await page.evaluate(() => window.__numaCalls.length) === 1, 'понятный вопрос считается на устройстве, без Gemini');
+
+// Голос в браузере (Web Speech API подменён)
+await page.evaluate(() => {
+  window.SpeechRecognition = class { start() { setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: 'как мои цели' }]] }); this.onend && this.onend(); }, 30); } };
+  if (window.NummazaNative) delete window.NummazaNative.speech;
+  location.hash = 'home';
+});
+await page.evaluate(() => { location.hash = 'numa'; });
+await page.waitForSelector('[data-a="mic"]');
+ok(await page.locator('[data-a="mic"]').getAttribute('aria-label') === 'Спросить голосом', 'кнопка микрофона в чате');
+await page.locator('[data-a="mic"]').click();
+await page.waitForFunction(() => [...document.querySelectorAll('.msg-u')].some((m) => m.textContent === 'как мои цели'));
+ok(true, 'распознанная фраза отправлена Numa');
+
+// Голос в APK: мост speech → NZ.onSpeech
+await page.evaluate(() => { window.__speechLang = null; window.NummazaNative = window.NummazaNative || {}; window.NummazaNative.speech = (lang) => { window.__speechLang = lang; setTimeout(() => window.NZ.onSpeech('Подписки'), 30); }; });
+await page.locator('[data-a="mic"]').click();
+await page.waitForFunction(() => [...document.querySelectorAll('.msg-u')].some((m) => m.textContent === 'Подписки'));
+ok(await page.evaluate(() => window.__speechLang) === 'ru-RU', 'APK: распознавание через мост, язык ru-RU');
+await page.evaluate(() => { window.NummazaNative.speech = () => setTimeout(() => window.NZ.onSpeech(''), 10); });
+await page.locator('[data-a="mic"]').click();
+await page.waitForSelector('text=Не расслышала');
+ok(true, 'пустое распознавание — подсказка, а не пустой вопрос');
+await shot('20-numa-voice');
 
 const missing = await page.evaluate(() => window.NZ.missing);
 ok(missing.length === 0, 'нет непереведённых строк' + (missing.length ? ': ' + missing.join(', ') : ''));

@@ -9,6 +9,7 @@ import { createMailer } from './mail.js';
 import { ratesRouter } from './routes/rates.js';
 import { pushRouter } from './routes/push.js';
 import { familyRouter } from './routes/family.js';
+import { numaRouter } from './routes/numa.js';
 import { buildManifest, readApkVersion } from './bundle.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -63,6 +64,7 @@ export function createApp(db, opts = {}) {
   app.use('/api', ratesRouter(opts.ratesSource));
   app.use('/api', pushRouter(db, opts.pushSender || null));
   app.use('/api', familyRouter(db));
+  app.use('/api', numaRouter(db, opts.ai || {}));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
   // Веб-приложение: адрес API = этот же сайт

@@ -128,7 +128,36 @@
       case 'income':
         return { lead: t('ans.income', M(state.profile.income || 0), state.profile.payday), facts: [], next: t('ans.incomeNext'), action: { kind: 'go', to: 'profile', label: t('act.profile') }, basis: null };
       default:
-        return { lead: t('numa.fallback'), facts: [], next: '', action: null, basis: null };
+        return { lead: t('numa.fallback'), facts: [], next: '', action: null, basis: null, unknown: true };
     }
+  };
+
+  // Краткая сводка для Numa на Gemini: только суммы и названия, без отдельных операций и номеров счетов
+  NZ.numaContext = function (state, today) {
+    const p = NZ.period(today, state.profile.payday);
+    const cur = NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1));
+    const prev = NZ.spendIn(state.txs, NZ.addDays(p.start, -p.days), p.start);
+    const top = (bc) => Object.keys(bc).sort((a, b) => bc[b] - bc[a]).slice(0, 10).reduce((o, c) => { o[c] = Math.round(bc[c]); return o; }, {});
+    const s = NZ.safeToday(state, today);
+    const merch = {};
+    cur.forEach((x) => { merch[x.merchant] = (merch[x.merchant] || 0) - x.amount; });
+    const ctx = {
+      today,
+      period: { from: p.start, days: p.days, daysLeft: s.daysLeft },
+      income: state.profile.income || 0,
+      payday: state.profile.payday,
+      spent: Math.round(NZ.sum(cur, (x) => -x.amount)),
+      byCategory: top(NZ.byCat(cur)),
+      prevPeriodByCategory: top(NZ.byCat(prev)),
+      topMerchants: top(merch),
+      safeToday: Math.round(s.value), leftInPeriod: Math.round(s.leftTotal),
+      envelopes: NZ.envelopes(state, today).slice(0, 8).map((e) => ({ cat: e.cat, limit: e.limit, spent: Math.round(e.spent) })),
+      goals: (state.goals || []).slice(0, 6).map((g) => ({ name: String(g.name).slice(0, 40), target: g.target, saved: g.saved, date: g.date || null })),
+      subscriptions: NZ.recurring(state.txs, today).filter((r) => r.cat === 'subs').slice(0, 8).map((r) => ({ name: String(r.merchant).slice(0, 40), perMonth: Math.round(r.perMonth) }))
+    };
+    if (NZ.loansSummary) { const l = NZ.loansSummary(state, today); ctx.installments = { count: l.count, monthly: l.monthly, left: l.leftSum }; }
+    // Не больше 4 КБ (ограничение сервера): при переполнении убираем менее важное
+    for (const k of ['prevPeriodByCategory', 'topMerchants', 'subscriptions', 'envelopes']) { if (JSON.stringify(ctx).length <= 3900) break; delete ctx[k]; }
+    return ctx;
   };
 })();

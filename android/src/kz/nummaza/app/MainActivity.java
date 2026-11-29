@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private static final int PICK_FILE = 41;
     private static final int REQ_NOTIF = 42;
     private static final int SAVE_FILE = 43;
+    private static final int SPEECH = 44;
     private static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
     /** Android 8–9: файл ждёт, пока пользователь выберет, куда сохранить */
     private volatile byte[] pendingSave;
@@ -206,6 +207,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SPEECH) {
+            String text = "";
+            if (resultCode == RESULT_OK && data != null) {
+                java.util.ArrayList<String> r = data.getStringArrayListExtra("android.speech.extra.RESULTS");
+                if (r != null && !r.isEmpty() && r.get(0) != null) text = r.get(0);
+            }
+            js("NZ.onSpeech && NZ.onSpeech(" + org.json.JSONObject.quote(text) + ")");
+            return;
+        }
         if (requestCode == SAVE_FILE) {
             byte[] bytes = pendingSave;
             pendingSave = null;
@@ -255,6 +265,23 @@ public class MainActivity extends Activity {
         /** Есть ли в этой сборке автоимпорт из уведомлений банков (NUMMAZA-full.apk) */
         @JavascriptInterface
         public boolean bankNotif() { return BuildInfo.BANK_NOTIF; }
+
+        /** Голосовой ввод для Numa: окно распознавания Google; текст вернётся в NZ.onSpeech */
+        @JavascriptInterface
+        public void speech(final String lang) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent("android.speech.action.RECOGNIZE_SPEECH");
+                    i.putExtra("android.speech.extra.LANGUAGE_MODEL", "free_form");
+                    if (lang != null && lang.matches("[a-zA-Z]{2}-[a-zA-Z]{2}")) {
+                        i.putExtra("android.speech.extra.LANGUAGE", lang);
+                        i.putExtra("android.speech.extra.LANGUAGE_PREFERENCE", lang);
+                    }
+                    try { startActivityForResult(i, SPEECH); } catch (Exception e) { js("NZ.onSpeech && NZ.onSpeech('')"); }
+                }
+            });
+        }
 
         /** Включён ли доступ к уведомлениям */
         @JavascriptInterface

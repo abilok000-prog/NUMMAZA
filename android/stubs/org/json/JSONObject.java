@@ -8,4 +8,5 @@ public class JSONObject {
     public long optLong(String name, long fallback) { throw new RuntimeException("stub"); }
     public JSONObject optJSONObject(String name) { throw new RuntimeException("stub"); }
     public JSONArray getJSONArray(String name) throws JSONException { throw new RuntimeException("stub"); }
+    public static String quote(String data) { throw new RuntimeException("stub"); }
 }
