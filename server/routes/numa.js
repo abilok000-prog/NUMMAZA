@@ -1,5 +1,6 @@
-// Numa на Gemini: вопросы, которые ассистент на устройстве не понял, уходят сюда.
-// Ключ — только в переменной окружения GEMINI_API_KEY (в репозиторий не попадает).
+// Numa на ИИ: вопросы, которые ассистент на устройстве не понял, уходят сюда.
+// Провайдер — Groq (GROQ_API_KEY), если ключ задан, иначе Gemini (GEMINI_API_KEY).
+// Ключи — только в переменных окружения (в репозиторий не попадают).
 // С устройства приходит краткая сводка (суммы по категориям, цели и т. п.), а не сами операции.
 import express from 'express';
 import { requireAuth } from './auth.js';
@@ -9,6 +10,8 @@ const MAX_CTX = 4096;
 const USER_LIMIT = 30;           // запросов на пользователя
 const USER_WINDOW = 10 * 60_000; // за 10 минут
 const LANGS = { ru: 'русском', kk: 'казахском', en: 'английском' };
+// Напоминание о языке в конце вопроса, на самом этом языке: без него модели часто отвечают по-русски или по-английски
+const LANG_TAIL = { ru: 'Отвечай только на русском языке.', kk: 'Жауапты тек қазақ тілінде жаз (Answer only in Kazakh).', en: 'Answer only in English.' };
 
 export function buildPrompt(q, lang, ctx) {
   const langName = LANGS[lang] || LANGS.ru;
@@ -18,13 +21,32 @@ export function buildPrompt(q, lang, ctx) {
     'Верни только JSON вида {"lead":"главный вывод одной-двумя фразами","facts":["до 3 коротких фактов с цифрами"],"next":"что сделать дальше, одной фразой"}.';
   return {
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: 'user', parts: [{ text: 'Данные пользователя: ' + JSON.stringify(ctx || {}) + '\n\nВопрос: ' + q }] }],
+    contents: [{ role: 'user', parts: [{ text: 'Данные пользователя: ' + JSON.stringify(ctx || {}) + '\n\nВопрос: ' + q + '\n\n' + (LANG_TAIL[lang] || LANG_TAIL.ru) }] }],
     generationConfig: { temperature: 0.4, maxOutputTokens: 600, responseMimeType: 'application/json' }
   };
 }
 
+// Тот же запрос в формате OpenAI (Groq)
+export function buildChat(q, lang, ctx, model) {
+  const g = buildPrompt(q, lang, ctx);
+  const body = {
+    model,
+    messages: [{ role: 'system', content: g.systemInstruction.parts[0].text }, { role: 'user', content: g.contents[0].parts[0].text }],
+    temperature: 0.4, max_tokens: 1200, response_format: { type: 'json_object' }
+  };
+  if (/^openai\/gpt-oss/.test(model)) body.reasoning_effort = 'low'; // рассуждающая модель: меньше задержка и токенов
+  return body;
+}
+
 export function parseAnswer(data) {
-  const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  return parseText((data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''));
+}
+export function parseChat(data) {
+  return parseText(data?.choices?.[0]?.message?.content || '');
+}
+
+export function parseText(raw) {
+  const text = String(raw || '').trim();
   if (!text) return null;
   let j = null;
   try { j = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { j = null; }
@@ -37,16 +59,20 @@ export function parseAnswer(data) {
   };
 }
 
-/** @param {{ apiKey?: string, model?: string, fetch?: typeof fetch }} opts */
+/** @param {{ groqKey?: string, groqModel?: string, apiKey?: string, model?: string, fetch?: typeof fetch }} opts */
 export function numaRouter(db, opts = {}) {
   const r = express.Router();
-  const key = () => (opts.apiKey !== undefined ? opts.apiKey : process.env.GEMINI_API_KEY) || '';
+  const groqKey = () => (opts.groqKey !== undefined ? opts.groqKey : process.env.GROQ_API_KEY) || '';
+  const geminiKey = () => (opts.apiKey !== undefined ? opts.apiKey : process.env.GEMINI_API_KEY) || '';
+  const key = () => groqKey() || geminiKey();
+  const provider = () => (groqKey() ? 'groq' : 'gemini');
+  const groqModel = opts.groqModel || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
   const model = opts.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const doFetch = opts.fetch || fetch;
   const hits = new Map();
   setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.reset < now) hits.delete(k); }, USER_WINDOW).unref();
 
-  r.get('/numa/status', (req, res) => res.json({ ai: !!key() }));
+  r.get('/numa/status', (req, res) => res.json(key() ? { ai: true, provider: provider() } : { ai: false }));
 
   r.post('/numa', requireAuth(db), async (req, res) => {
     if (!key()) return res.status(503).json({ error: 'ai_off' });
@@ -63,23 +89,31 @@ export function numaRouter(db, opts = {}) {
       return res.status(429).json({ error: 'rate_limited' });
     }
 
+    const p = provider();
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-      const g = await doFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
-        body: JSON.stringify(buildPrompt(question, lang, ctx)),
-        signal: AbortSignal.timeout(15_000)
-      });
+      const g = p === 'groq'
+        ? await doFetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + groqKey() },
+          body: JSON.stringify(buildChat(question, lang, ctx, groqModel)),
+          signal: AbortSignal.timeout(15_000)
+        })
+        : await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
+          body: JSON.stringify(buildPrompt(question, lang, ctx)),
+          signal: AbortSignal.timeout(15_000)
+        });
       if (!g.ok) {
-        console.warn('gemini', g.status, (await g.text().catch(() => '')).slice(0, 300));
+        console.warn(p, g.status, (await g.text().catch(() => '')).slice(0, 300));
         return res.status(502).json({ error: 'ai_failed' });
       }
-      const ans = parseAnswer(await g.json());
+      const data = await g.json();
+      const ans = p === 'groq' ? parseChat(data) : parseAnswer(data);
       if (!ans) return res.status(502).json({ error: 'ai_empty' });
-      res.json(ans);
+      res.json(Object.assign(ans, { by: p === 'groq' ? 'Groq' : 'Gemini' }));
     } catch (e) {
-      console.warn('gemini', e.message);
+      console.warn(p, e.message);
       res.status(502).json({ error: 'ai_failed' });
     }
   });

@@ -515,7 +515,7 @@
   }
   function ansHtml(a, i) {
     if (!a) return '';
-    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai')) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
+    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai', a.ai === true ? 'Gemini' : a.ai)) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
       (a.action && !a.done ? '<button type="button" class="btn btn-primary btn-sm" data-a="numaAct" data-v="' + i + '">' + esc(a.action.label) + '</button>' : '') +
       (a.basis ? '<details class="basis"><summary>' + esc(t('numa.basis')) + '</summary><p class="small muted">' + esc(t('numa.basisT', t('c.ops', a.basis.n), NZ.fmtDate(a.basis.from), NZ.fmtDate(a.basis.to))) + '</p></details>' : '') + '</div>';
   }
@@ -531,7 +531,7 @@
     try {
       const r = await NZ.api.numa(text, NZ.lang, NZ.numaContext(S, today()));
       if (!r || !r.lead) return local;
-      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: null, basis: null, ai: true };
+      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: null, basis: null, ai: r.by === 'Gemini' || r.by === 'Groq' ? r.by : 'AI' };
     } catch (e) {
       if (e.code === 'ai_off') aiOn = false;
       return local;
