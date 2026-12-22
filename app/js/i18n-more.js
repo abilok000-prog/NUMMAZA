@@ -15,7 +15,7 @@
     acc: {
       title: 'Счета', add: 'Добавить', new: 'Новый счёт',
       type: { card: 'Карта', cash: 'Наличные', deposit: 'Депозит', other: 'Другое' },
-      rates: (d, usd, eur, rub) => 'Курс НБ РК на ' + d + ': $ ' + usd + ' · € ' + eur + ' · ₽ ' + rub, ratesOld: 'сегодня, примерно',
+      rates: (d, list) => 'Курс НБ РК, ' + d + ': ' + list, ratesOld: 'сегодня, примерно',
       name: 'Название', namePh: 'Kaspi Gold', typeL: 'Тип', cur: 'Валюта', balance: (c) => 'Сколько сейчас, ' + c,
       del: 'Удалить счёт', deleted: 'Счёт удалён', errName: 'Введите название', from: 'Счёт', none: 'Без счёта'
     },
@@ -84,7 +84,7 @@
     acc: {
       title: 'Шоттар', add: 'Қосу', new: 'Жаңа шот',
       type: { card: 'Карта', cash: 'Қолма-қол', deposit: 'Депозит', other: 'Басқа' },
-      rates: (d, usd, eur, rub) => 'ҚР ҰБ бағамы, ' + d + ': $ ' + usd + ' · € ' + eur + ' · ₽ ' + rub, ratesOld: 'бүгін, шамамен',
+      rates: (d, list) => 'ҚР ҰБ бағамы, ' + d + ': ' + list, ratesOld: 'бүгін, шамамен',
       name: 'Атауы', namePh: 'Kaspi Gold', typeL: 'Түрі', cur: 'Валюта', balance: (c) => 'Қазір қанша, ' + c,
       del: 'Шотты жою', deleted: 'Шот жойылды', errName: 'Атауын енгізіңіз', from: 'Шот', none: 'Шотсыз'
     },
@@ -153,7 +153,7 @@
     acc: {
       title: 'Accounts', add: 'Add', new: 'New account',
       type: { card: 'Card', cash: 'Cash', deposit: 'Deposit', other: 'Other' },
-      rates: (d, usd, eur, rub) => 'National Bank rate, ' + d + ': $ ' + usd + ' · € ' + eur + ' · ₽ ' + rub, ratesOld: 'today (approx.)',
+      rates: (d, list) => 'NBK rate, ' + d + ': ' + list, ratesOld: 'today (approx.)',
       name: 'Name', namePh: 'Kaspi Gold', typeL: 'Type', cur: 'Currency', balance: (c) => 'Balance now, ' + c,
       del: 'Delete account', deleted: 'Account deleted', errName: 'Enter a name', from: 'Account', none: 'No account'
     },

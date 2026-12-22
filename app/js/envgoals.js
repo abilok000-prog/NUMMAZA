@@ -33,7 +33,7 @@
   const BILL_TOP = 5; const BILL_LOW = 63;
   function envArt(k, state) {
     const y = BILL_LOW - (BILL_LOW - BILL_TOP) * Math.min(1, k);
-    const bill = k > 0 ? '<g class="ev-bill" transform="translate(0 ' + y.toFixed(1) + ')"><rect x="21" y="0" width="78" height="46" rx="4"></rect><circle cx="60" cy="19" r="10"></circle><path d="M55.5 14.5h9M55.5 18h9M60 18v7"></path><path d="M28 8h6M86 8h6"></path></g>' : '';
+    const bill = k > 0 ? '<g class="ev-bill" transform="translate(0 ' + y.toFixed(1) + ')"><rect x="21" y="0" width="78" height="' + Math.min(76, 104 - y).toFixed(1) + '" rx="4"></rect><circle cx="60" cy="19" r="10"></circle><path d="M55.5 14.5h9M55.5 18h9M60 18v7"></path><path d="M28 8h6M86 8h6"></path></g>' : '';
     return '<svg class="ev ev-' + state + '" viewBox="0 0 120 112" aria-hidden="true"><path class="ev-back" d="M8 46L56 15q4-2.5 8 0l48 31v56a6 6 0 01-6 6H14a6 6 0 01-6-6z"></path>' + bill +
       '<path class="ev-front" d="M8 46l48 31q4 2.5 8 0l48-31v56a6 6 0 01-6 6H14a6 6 0 01-6-6z"></path><path class="ev-fold" d="M10 106l38-34M110 106L72 72"></path></svg>';
   }

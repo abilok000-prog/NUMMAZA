@@ -296,7 +296,7 @@ details > summary.li-link { list-style: none; }
 .env-v.is-long { font-size: 17px; letter-spacing: -.6px; }
 .env-of { font-size: 13px; color: var(--muted); }
 .env-of.warn-t { color: var(--warn-t); font-weight: 600; }
-@media (max-width: 359px) { .env { padding: 12px 10px; } .env-n { font-size: 13px; gap: 6px; } .env-v.is-long { font-size: 16px; } }
+@media (max-width: 359px) { .env { padding: 12px 8px; } .env-n { font-size: 12px; letter-spacing: -.2px; gap: 6px; } .env-v.is-long { font-size: 16px; } }
 .ev { display: block; height: auto; }
 .ev path, .ev rect, .ev circle { stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .ev-back { fill: var(--track); stroke: var(--l2); }

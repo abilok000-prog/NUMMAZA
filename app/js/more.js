@@ -24,6 +24,13 @@
   /* ================= КОШЕЛЁК: счета и рассрочки ================= */
   const ACC_TYPES = ['card', 'cash', 'deposit', 'other'];
   const accIcon = (a, size) => '<span class="acc-ic" aria-hidden="true">' + icon({ card: 'card', cash: 'cash', deposit: 'bank' }[a.type] || 'wallet', size || 20) + '</span>';
+  // Курс одной строкой и только для тех валют, что есть на счетах
+  function ratesLine(s, r) {
+    const curs = NZ.CURRENCIES.filter((c) => c !== 'KZT' && (s.accounts || []).some((a) => a.cur === c));
+    if (!curs.length) return '';
+    const list = curs.map((c) => NZ.CUR_SIGN[c] + ' ' + String(r[c]).replace('.', NZ.lang === 'en' ? '.' : ',')).join(' · ');
+    return '<p class="small muted">' + esc(t('acc.rates', r.date ? NZ.fmtDate(r.date) : t('acc.ratesOld'), list)) + '</p>';
+  }
   function viewWallet() {
     const s = S();
     const td = NZ.today();
@@ -42,7 +49,7 @@
       '<section class="card card-ink stack-6" aria-labelledby="nw-h"><span id="nw-h" class="small">' + esc(t('wal.net')) + '</span><b class="h1">' + M(nw.net) + '</b><span class="small">' + esc(t('wal.netSub', M(nw.assets), M(nw.debt))) + '</span></section>' +
       '<section class="card stack-10" aria-labelledby="acc-h"><div class="row-between"><h2 id="acc-h" class="h3">' + esc(t('acc.title')) + '</h2><button type="button" class="btn btn-sm" data-a="accNew">' + esc(t('acc.add')) + '</button></div>' +
       (accs ? '<ul class="list">' + accs + '</ul>' : '<p class="muted small">' + esc(t('acc.empty')) + '</p>') +
-      ((s.accounts || []).some((a) => a.cur !== 'KZT') ? '<p class="small muted">' + esc(t('acc.rates', r.date ? NZ.fmtDate(r.date) : t('acc.ratesOld'), NZ.fmtCur(r.USD, 'KZT').replace(' ₸', ''), NZ.fmtCur(r.EUR, 'KZT').replace(' ₸', ''), String(r.RUB).replace('.', NZ.lang === 'en' ? '.' : ','))) + '</p>' : '') + '</section>' +
+      ratesLine(s, r) + '</section>' +
       '<section class="card stack-10" aria-labelledby="loan-h"><div class="row-between"><h2 id="loan-h" class="h3">' + esc(t('loan.title')) + '</h2><button type="button" class="btn btn-sm" data-a="loanNew">' + esc(t('loan.add')) + '</button></div>' +
       (ls.count ? '<p class="small">' + esc(t('loan.sum', M(ls.monthly), M(ls.leftSum))) + '</p>' : '') +
       (loans ? '<ul class="list">' + loans + '</ul>' : '<p class="muted small">' + esc(t('loan.empty')) + '</p>') +

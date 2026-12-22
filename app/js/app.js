@@ -540,12 +540,12 @@
   function goalsStrip() {
     const gs = S.goals.filter((g) => g.saved < g.target);
     if (!gs.length) return '';
-    return '<section class="card" aria-labelledby="g-h"><div class="row-between"><h2 id="g-h" class="h3">' + esc(t('home.goalsH')) + '</h2><a href="#goals" class="link">' + esc(t('home.allGoals')) + '</a></div><ul class="list">' +
+    return '<section class="card" aria-labelledby="g-h"><div class="row-between"><h2 id="g-h" class="h3">' + esc(t('home.goalsH')) + '</h2><a href="#goals" class="link" aria-label="' + esc(t('home.goalsH') + ': ' + t('home.all')) + '">' + esc(t('home.all')) + '</a></div><ul class="list">' +
       gs.slice(0, 3).map((g) => { const st = NZ.goalStatus(g, today()); return '<li class="li goal-line">' + icon(NZ.goalIcon(g.name), 20) + '<b class="goal-n">' + esc(g.name) + '</b><span class="bar"><i style="width:' + st.pct + '%"></i></span><b>' + st.pct + '%</b></li>'; }).join('') + '</ul></section>';
   }
   function recentCard() {
     const list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);
-    return '<section class="card" aria-labelledby="r-h"><div class="row-between"><h2 id="r-h" class="h3">' + esc(t('home.recentH')) + '</h2><a href="#ops" class="link">' + esc(t('st.allOps')) + '</a></div><ul class="list">' + list.map(txRow).join('') + '</ul></section>';
+    return '<section class="card" aria-labelledby="r-h"><div class="row-between"><h2 id="r-h" class="h3">' + esc(t('home.recentH')) + '</h2><a href="#ops" class="link" aria-label="' + esc(t('st.allOps')) + '">' + esc(t('home.all')) + '</a></div><ul class="list">' + list.map(txRow).join('') + '</ul></section>';
   }
 
   /* ================= NUMA ================= */
