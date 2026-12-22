@@ -287,11 +287,11 @@ ok(await page.evaluate(() => window.__pushLeft) === 2, 'строка выпис�
 console.log('\n17. Версия 1.4 и «Что нового»');
 await page.evaluate(() => { location.hash = 'profile'; });
 await page.waitForSelector('[data-a="news"]');
-ok((await text()).includes('NUMMAZA 1.5'), 'в профиле версия 1.5');
+ok((await text()).includes('NUMMAZA 1.6'), 'в профиле версия 1.6');
 await page.locator('[data-a="news"]').click();
 await page.waitForSelector('.news li');
 ok(await page.locator('#sheet-h').innerText() === 'Что нового', 'открылся лист «Что нового»');
-ok(await page.locator('.news li').count() === 4, 'в списке 4 изменения версии 1.5');
+ok(await page.locator('.news li').count() === 6, 'в списке 6 изменений версии 1.6');
 ok(await page.evaluate(() => ['kk', 'en'].every((l) => { const p = window.NZ.lang; window.NZ.lang = l; const r = window.NZ.t('news.v1_4'); window.NZ.lang = p; return Array.isArray(r) && r.length === 2; })), 'список изменений переведён на казахский и английский');
 await page.locator('.sheet [data-a="closeSheet"].btn').click();
 ok(await page.locator('.news').count() === 0, '«Понятно» закрывает лист');

@@ -6,7 +6,7 @@
   const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 
   const ru = {
-    prof: { more: 'Ещё', version: 'NUMMAZA 1.5 · данные хранятся на устройстве' },
+    prof: { more: 'Ещё', version: 'NUMMAZA 1.6 · данные хранятся на устройстве' },
     donut: { title: 'На что ушли деньги', today: 'Сегодня', week: '7 дней', period: 'Период', empty: 'Трат пока нет', spentToday: 'Потрачено сегодня', fresh: 'Новое из банка', open: 'Откройте NUMMAZA' },
     push: { lite: 'Эта сборка приложения не видит уведомления Kaspi, поэтому оплаты сами не добавляются. Поставьте сборку с автоимпортом поверх этой: данные сохранятся.', getFull: 'Скачать сборку с Kaspi', restricted: 'Если переключатель серый: Настройки → Приложения → NUMMAZA → ⋮ → «Разрешить ограниченные настройки», затем включите доступ снова.', missed: (n) => 'Не удалось разобрать: ' + n },
     auth: { errMoved: 'Не вышло войти. Если пароль верный, аккаунт остался в старой базе: откройте «Регистрация» и создайте его с тем же логином. Траты на этом телефоне сохранятся.' },
@@ -70,7 +70,7 @@
       leave: 'Выйти из семьи', leaveText: 'Ваши общие траты удалятся из семейного бюджета, личные данные останутся.', leaveYes: 'Выйти', month: 'Общие траты за месяц',
       mark: (n) => 'Семейная трата (' + n + ')', badCode: 'Код не подошёл или устарел', full: 'В семье уже 8 человек', already: 'Вы уже в семье', created: 'Семья создана — пригласите близких', joined: 'Вы в семье!'
     },
-    news: { v1_5: ['Круглая диаграмма: на что ушли деньги сегодня, за 7 дней и за период.','Android: новый виджет с диаграммой. Покупки из Kaspi появляются на нём, даже если приложение закрыто.','Numa: на вопросы, которые вы пишете или говорите, отвечает Gemini.','Если сервер переехал на новую базу, траты на телефоне сохраняются.'], v1_4: [
+    news: { v1_6: ['Новый чёрно-белый вид, понятные иконки и меню, сквозь которое видно экран.','Свои категории расходов и доходов. Пример: «Аренда машины» для всех оплат Anytime.','Операцию можно исправить, повторять каждый месяц или записать перевод между своими счетами.','Кошелёк теперь наверху «Обзора», а вместо «Выписок» в меню «Операции» с фильтрами.','Конверты и цели перерисованы: сразу видно, сколько осталось и успеваете ли вы.','В профиле можно поставить фото и сменить имя.'], v1_5: ['Круглая диаграмма: на что ушли деньги сегодня, за 7 дней и за период.','Android: новый виджет с диаграммой. Покупки из Kaspi появляются на нём, даже если приложение закрыто.','Numa: на вопросы, которые вы пишете или говорите, отвечает Gemini.','Если сервер переехал на новую базу, траты на телефоне сохраняются.'], v1_4: [
       'Numa стала умнее: на вопросы, которые она раньше не понимала, отвечает ИИ (Groq или Gemini). Нужен вход в аккаунт; отправляется только краткая сводка — суммы по категориям и цели, без отдельных операций.',
       'Голосовой ввод: нажмите микрофон в чате и спросите по-русски, по-казахски или по-английски.'
     ], v1_3: [
@@ -85,7 +85,7 @@
   };
 
   const kk = {
-    prof: { more: 'Тағы', version: 'NUMMAZA 1.5 · деректер құрылғыда сақталады' },
+    prof: { more: 'Тағы', version: 'NUMMAZA 1.6 · деректер құрылғыда сақталады' },
     donut: { title: 'Ақша неге кетті', today: 'Бүгін', week: '7 күн', period: 'Кезең', empty: 'Әзірге шығын жоқ', spentToday: 'Бүгін жұмсалды', fresh: 'Банктен жаңа', open: 'NUMMAZA-ны ашыңыз' },
     push: { lite: 'Қосымшаның бұл нұсқасы Kaspi хабарламаларын көрмейді, сондықтан төлемдер өзі қосылмайды. Автоимпорты бар нұсқаны осының үстіне орнатыңыз: деректер сақталады.', getFull: 'Kaspi бар нұсқаны жүктеу', restricted: 'Ауыстырғыш сұр болса: Баптаулар → Қосымшалар → NUMMAZA → ⋮ → «Шектеулі баптауларға рұқсат беру», содан кейін рұқсатты қайта қосыңыз.', missed: (n) => 'Танылмаған хабарлама: ' + n },
     auth: { errMoved: 'Кіру мүмкін болмады. Құпиясөз дұрыс болса, аккаунт ескі базада қалған: «Тіркелу» бөлімін ашып, сол логинмен қайта тіркеліңіз. Осы телефондағы шығындар сақталады.' },
@@ -149,7 +149,7 @@
       leave: 'Отбасынан шығу', leaveText: 'Ортақ шығындарыңыз отбасылық бюджеттен жойылады, жеке деректер қалады.', leaveYes: 'Шығу', month: 'Айдағы ортақ шығындар',
       mark: (n) => 'Отбасылық шығын (' + n + ')', badCode: 'Код жарамсыз немесе мерзімі өткен', full: 'Отбасында 8 адам бар', already: 'Сіз отбасындасыз', created: 'Отбасы құрылды — жақындарыңызды шақырыңыз', joined: 'Сіз отбасындасыз!'
     },
-    news: { v1_5: ['Дөңгелек диаграмма: ақша бүгін, 7 күнде және кезеңде неге кеткені.','Android: диаграммасы бар жаңа виджет. Kaspi төлемдері қосымша жабық тұрса да көрінеді.','Numa: жазған не айтқан сұрағыңызға Gemini жауап береді.','Сервер жаңа базаға көшсе де, телефондағы шығындар сақталады.'], v1_4: [
+    news: { v1_6: ['Жаңа ақ-қара көрініс, түсінікті белгішелер және ар жағы көрініп тұратын мәзір.','Шығыс пен кіріске өз санатыңызды қоса аласыз. Мысалы, Anytime төлемдеріне «Көлік жалдау».','Операцияны түзетуге, ай сайын қайталауға және өз шоттарыңыздың арасындағы аударымды жазуға болады.','Әмиян «Шолудың» жоғарғы жағында, ал мәзірде «Үзінділердің» орнына сүзгілері бар «Операциялар» тұр.','Конверттер мен мақсаттар жаңарды: қанша қалғаны және үлгеріп жатқаныңыз бірден көрінеді.','Профильге сурет қойып, атыңызды өзгерте аласыз.'], v1_5: ['Дөңгелек диаграмма: ақша бүгін, 7 күнде және кезеңде неге кеткені.','Android: диаграммасы бар жаңа виджет. Kaspi төлемдері қосымша жабық тұрса да көрінеді.','Numa: жазған не айтқан сұрағыңызға Gemini жауап береді.','Сервер жаңа базаға көшсе де, телефондағы шығындар сақталады.'], v1_4: [
       'Numa ақылдырақ болды: бұрын түсінбеген сұрақтарға ЖИ (Groq немесе Gemini) жауап береді. Аккаунтқа кіру керек; тек қысқа шолу жіберіледі — санаттар бойынша сомалар мен мақсаттар, жеке операцияларсыз.',
       'Дауыспен енгізу: чаттағы микрофонды басып, орысша, қазақша немесе ағылшынша сұраңыз.'
     ], v1_3: [
@@ -164,7 +164,7 @@
   };
 
   const en = {
-    prof: { more: 'More', version: 'NUMMAZA 1.5 · data stays on your device' },
+    prof: { more: 'More', version: 'NUMMAZA 1.6 · data stays on your device' },
     donut: { title: 'Where the money went', today: 'Today', week: '7 days', period: 'Period', empty: 'No expenses yet', spentToday: 'Spent today', fresh: 'New from bank', open: 'Open NUMMAZA' },
     push: { lite: 'This build can’t see Kaspi notifications, so payments aren’t added automatically. Install the auto-import build over this one: your data stays.', getFull: 'Get the Kaspi build', restricted: 'If the switch is greyed out: Settings → Apps → NUMMAZA → ⋮ → “Allow restricted settings”, then turn access on again.', missed: (n) => 'Couldn’t read: ' + n },
     auth: { errMoved: 'Couldn’t sign in. If the password is right, your account is still in the old database: open “Sign up” and create it with the same login. Expenses on this phone will be kept.' },
@@ -228,7 +228,7 @@
       leave: 'Leave family', leaveText: 'Your shared expenses will be removed from the family budget; personal data stays.', leaveYes: 'Leave', month: 'Shared spending this month',
       mark: (n) => 'Family expense (' + n + ')', badCode: 'The code is wrong or expired', full: 'The family already has 8 members', already: 'You are already in a family', created: 'Family created — invite your loved ones', joined: 'You joined the family!'
     },
-    news: { v1_5: ['Donut chart: where the money went today, over 7 days and this period.','Android: a new widget with the chart. Kaspi payments show up on it even while the app is closed.','Numa: questions you type or say are answered by Gemini.','If the server moves to a new database, expenses on your phone are kept.'], v1_4: [
+    news: { v1_6: ['A new black and white look, clear icons and a see-through menu.','Your own expense and income categories, such as “Car rental” for every Anytime payment.','You can edit a transaction, repeat it every month or record a transfer between your own accounts.','The wallet is now at the top of Home, and Transactions with filters replaced Statements in the menu.','Envelopes and goals are redrawn: you see at once what is left and whether you are on track.','You can add a photo and change your name in Profile.'], v1_5: ['Donut chart: where the money went today, over 7 days and this period.','Android: a new widget with the chart. Kaspi payments show up on it even while the app is closed.','Numa: questions you type or say are answered by Gemini.','If the server moves to a new database, expenses on your phone are kept.'], v1_4: [
       'Numa got smarter: AI (Groq or Gemini) answers the questions she didn’t understand before. Requires signing in; only a short summary is sent — totals by category and goals, no individual transactions.',
       'Voice input: tap the microphone in the chat and ask in Russian, Kazakh or English.'
     ], v1_3: [
