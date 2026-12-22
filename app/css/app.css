@@ -259,6 +259,7 @@ details > summary.li-link { list-style: none; }
 .env .ev { align-self: center; width: 100%; max-width: 168px; margin-bottom: 6px; }
 .env-n { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 34px; font-size: 14px; font-weight: 600; line-height: 1.2; }
 .env-n > span:last-child, .cat > span:last-child { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.env-n > span:last-child { -webkit-line-clamp: 3; }
 .env-v { font-size: 20px; font-weight: 800; letter-spacing: -.4px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .env-v.is-long { font-size: 17px; letter-spacing: -.6px; }
 .env-of { font-size: 13px; color: var(--muted); }
@@ -320,7 +321,7 @@ details > summary.li-link { list-style: none; }
 
 /* Цели */
 .goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
-.goal { gap: 14px; }
+.goal { gap: 14px; max-width: 560px; }
 .goal-n { overflow-wrap: anywhere; }
 .goal-v { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.8px; line-height: 1.15; white-space: nowrap; }
 .goal-p { font-weight: 600; }

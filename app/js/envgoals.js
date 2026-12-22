@@ -45,7 +45,7 @@
     const note = st === 'almost' ? t(e.left ? 'env.almost' : 'env.gone') : '';
     return '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '">' + envArt(e.limit ? e.left / e.limit : 0, st) +
       '<span class="env-n">' + NZ.catIcon(e.cat, 16) + '<span>' + esc(NZ.catName(e.cat)) + '</span></span>' +
-      '<b class="env-v' + (sum.length > 11 ? ' is-long' : '') + (st === 'over' ? ' neg' : '') + '">' + sum + '</b>' +
+      '<b class="env-v' + (sum.length > 10 ? ' is-long' : '') + (st === 'over' ? ' neg' : '') + '">' + sum + '</b>' +
       '<span class="env-of">' + esc(e.limit ? t('env.of', M(e.limit)) : t('env.noLimit')) + '</span>' + (note ? '<span class="env-of warn-t">' + esc(note) + '</span>' : '') + '</button></li>';
   }
   // Одна полоса дохода: конверты, цели, свободно
