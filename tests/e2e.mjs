@@ -112,6 +112,7 @@ const csv = await page.evaluate(() => window.NZ.app.state.txs.filter((x) => /sta
 ok(csv === 'cafe,refund', 'CSV разобран, категории верные (' + csv + ')');
 const badFile = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('x') };
 await page.setInputFiles('#file', badFile);
+await page.waitForSelector('.err-box', { timeout: 5000 }).catch(() => {}); // тип определяется после чтения файла
 ok((await text()).includes('Это не PDF и не CSV'), 'не тот файл — понятная ошибка');
 await shot('05-statements');
 
