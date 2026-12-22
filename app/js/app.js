@@ -74,7 +74,9 @@
   const TABS = [['home', 'house'], ['envelopes', 'env'], ['numa', 'chat'], ['goals', 'flag'], ['ops', 'list']];
   const PARENT = { statements: 'ops', wallet: 'profile', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
   const parentOf = (r) => PARENT[r] || 'home';
-  const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? h : 'home'; };
+  // Семья живёт только на сервере: без него (или с локальным аккаунтом) этого экрана нет
+  const allowed = (r) => (r === 'family' && (!SERVER() || (S.account && !S.account.server)) ? 'home' : r);
+  const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? allowed(h) : 'home'; };
   const readRoute = () => { ui.route = hashRoute(); };
 
   /* История. В каждой записи браузера лежит {i — номер, r — экран, sheet — запись открытого листа,
@@ -92,7 +94,7 @@
   function startHist() {
     readRoute();
     const st = history.state;
-    if (st && st.nz && st.r === ui.route) cur = st; else setHist('replaceState', Object.assign({}, cur, { r: ui.route }));
+    if (st && st.nz && st.r === ui.route) cur = st; else setHist('replaceState', Object.assign({}, cur, { r: ui.route }), location.hash === '#family' && ui.route === 'home' ? '#home' : '');
     try { history.scrollRestoration = 'manual'; } catch (e) { /* старый браузер */ }
   }
   function enter(r, back) {
@@ -103,6 +105,7 @@
     window.scrollTo(0, back ? scrolls[cur.k] || 0 : 0);
   }
   function go(r) {
+    r = allowed(r);
     if (r === ui.route) { render(); return; }
     scrolls[cur.k] = window.scrollY;
     // Запись закрытого листа занимаем новым экраном — лишнего шага в истории нет
@@ -225,9 +228,9 @@
 
   function shell() {
     const tab = ui.route === 'statements' ? 'ops' : ui.route; // выписки живут внутри «Операций»
-    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + '<span class="ava ava-sm" aria-hidden="true">' + esc((S.account.name || '?')[0].toUpperCase()) + '</span><span>' + esc(t('nav.profile')) + '</span></a></nav>';
+    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + NZ.avatarHtml('sm') + '<span>' + esc(t('nav.profile')) + '</span></a></nav>';
     const fab = ['home', 'envelopes', 'ops', 'wallet', 'family'].includes(ui.route) ? '<button type="button" class="fab" data-a="openAdd" aria-label="' + esc(t('nav.add')) + '">' + icon('plus', 26) + '</button>' : '';
-    const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, profile: viewProfile, ops: viewOps };
+    const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, ops: viewOps };
     let html = (views[ui.route] || EXT.views[ui.route])();
     // Вложенным экранам ставим «назад» в шапку здесь, одинаково для всех
     if (['statements', 'wallet', 'family', 'profile'].includes(ui.route)) html = html.replace('<header class="page-head">', '<header class="page-head"><button type="button" class="icon-btn back-btn" data-a="back" aria-label="' + esc(t('c.back')) + '">' + icon('back', 22) + '</button>');
@@ -299,7 +302,7 @@
       S.profile.lang = keep.lang; S.profile.theme = keep.theme;
     }
     if (!S.profile.lang) S.profile.lang = NZ.lang;
-    S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null };
+    S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null, emailVerified: !!user.emailVerified, avatar: user.avatar || null };
     S.session = true;
     S.sync = S.sync && sameUser ? S.sync : { cursor: 0, outbox: [], lastAt: 0, error: null, clock: 0 };
     if (samePerson) S.family = null; // семья была в старой базе
@@ -914,34 +917,6 @@
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* нет вибрации */ }
   }
 
-  /* ================= ПРОФИЛЬ ================= */
-  function viewProfile() {
-    const a = S.account;
-    const masked = a.login.indexOf('@') > 0 ? a.login.replace(/^(.).*(@.*)$/, '$1•••$2') : a.login.replace(/^(\+7\d)\d{5}(\d{4})$/, '$1•• ••• $2');
-    const sw = (k) => '<button type="button" role="switch" class="switch" aria-checked="' + !!S.profile.notif[k] + '" aria-labelledby="sw-' + k + '" data-a="notif" data-v="' + k + '"><i></i></button>';
-    const rules = Object.keys(S.rules);
-    return '<header class="page-head"><h1 class="h2">' + esc(t('prof.title')) + '</h1></header>' +
-      '<section class="card row-gap"><span class="ava ava-lg" aria-hidden="true">' + esc(a.name[0].toUpperCase()) + '</span><div class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(masked) + '</span></div></section>' +
-      '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.appearance')) + '</h2><div class="field"><span>' + esc(t('c.lang')) + '</span>' + langSwitch().replace('seg-sm', 'seg-full') + '</div><div class="field"><span>' + esc(t('c.theme')) + '</span><div class="seg seg-full" role="group" aria-label="' + esc(t('c.theme')) + '">' + ['light', 'dark', 'system'].map((k) => '<button type="button" data-a="theme" data-v="' + k + '" aria-pressed="' + (S.profile.theme === k) + '">' + esc(t('c.' + k)) + '</button>').join('') + '</div></div></section>' +
-      '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.budget')) + '</h2><label class="field"><span>' + esc(t('prof.income')) + '</span><input id="p-income" inputmode="numeric" data-ch="income" value="' + esc(String(S.profile.income || '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')) + '"></label><label class="field"><span>' + esc(t('prof.payday')) + '</span><select id="p-payday" data-ch="payday">' + Array.from({ length: 28 }, (_, i) => '<option value="' + (i + 1) + '" ' + (S.profile.payday === i + 1 ? 'selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></label></section>' +
-      (SERVER() && S.sync ? syncCard() : '') +
-      (EXT.notifCard ? EXT.notifCard() : '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.notif')) + '</h2><div class="row-between"><span id="sw-pay">' + esc(t('prof.nPay')) + '</span>' + sw('pay') + '</div><div class="row-between"><span id="sw-tips">' + esc(t('prof.nTips')) + '</span>' + sw('tips') + '</div><p class="small muted">' + esc(t('prof.notifNote')) + '</p></section>') +
-      EXT.profileCards.map((f) => f()).join('') +
-      '<section class="card stack-10"><h2 class="cap small muted">' + esc(t('prof.data')) + '</h2><a class="li li-link" href="#ops"><span class="grow">' + esc(t('st.allOps')) + '</span>' + icon('chev', 16) + '</a><a class="li li-link" href="#statements"><span class="grow">' + esc(t('st.hist')) + '</span>' + icon('chev', 16) + '</a>' +
-      '<details><summary class="li li-link">' + esc(t('prof.rules')) + ' · ' + rules.length + '</summary>' + (rules.length ? '<ul class="list">' + rules.map((k) => '<li class="li"><span class="grow">' + esc(k) + ' → ' + esc(NZ.catName(S.rules[k])) + '</span><button type="button" class="icon-btn icon-btn-sm" data-a="ruleDel" data-v="' + esc(k) + '" aria-label="' + esc(t('prof.ruleDel')) + '">' + icon('trash', 16) + '</button></li>').join('') + '</ul>' : '<p class="small muted">' + esc(t('prof.rulesNone')) + '</p>') + '</details>' +
-      '<button type="button" class="li li-link" data-a="clearChat"><span class="grow">' + esc(t('prof.clearChat')) + '</span></button></section>' +
-      '<button type="button" class="btn btn-lg btn-danger-t" data-a="logout">' + esc(t('prof.logout')) + '</button><a class="link center" href="#delete">' + esc(t('prof.delAcc')) + '</a><button type="button" class="link center" data-a="news">' + esc(t('news.link') + ' ' + NZ.VERSION) + '</button><p class="small muted center">' + esc(t('prof.version')) + '</p>';
-  }
-  function syncCard() {
-    const sy = S.sync;
-    const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-    const lines = [];
-    if (navigator.onLine === false) lines.push(t('prof.syncOffline'));
-    else if (sy.error) lines.push(t('prof.syncErr'));
-    lines.push(sy.lastAt ? t('prof.syncOk', hhmm(sy.lastAt)) : t('prof.syncNever'));
-    if (sy.outbox.length) lines.push(t('prof.syncPending', sy.outbox.length));
-    return '<section class="card stack-10" aria-labelledby="sync-h"><h2 id="sync-h" class="cap small muted">' + esc(t('prof.sync')) + '</h2><p class="small" id="sync-status" role="status">' + lines.map(esc).join('<br>') + '</p><button type="button" class="btn btn-sm" data-a="syncNow">' + esc(t('prof.syncNow')) + '</button></section>';
-  }
   function viewDelete() {
     const w = t('del.word');
     return '<div class="solo"><div class="solo-in"><a class="link" href="#profile" data-a="back">' + icon('back', 18) + esc(t('c.back')) + '</a><h1 class="h1">' + esc(t('del.title')) + '</h1><p>' + esc(t('del.text')) + '</p><form class="stack-14" data-form="delete"><label class="field"><span>' + esc(t('del.label', w)) + '</span><input id="del-w" autocomplete="off" data-in="delw"></label><button class="btn btn-lg btn-danger" type="submit" id="del-btn" disabled>' + esc(t('del.btn')) + '</button></form></div></div>';
@@ -1133,8 +1108,7 @@
     return [t('ios.title'), '<ol class="news">' + (Array.isArray(steps) ? steps : []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol><p class="small muted">' + esc(t('ios.note')) + '</p><button type="button" class="btn btn-primary btn-lg" data-a="closeSheet" data-autofocus>' + esc(t('news.ok')) + '</button>'];
   }
   function sheetForgot() {
-    if (SERVER() && EXT.sheets.forgotServer) return EXT.sheets.forgotServer();
-    if (SERVER()) return [t('auth.forgotTitle'), '<p>' + esc(t('auth.forgotServer')) + '</p>'];
+    if (SERVER()) return EXT.sheets.forgotServer();
     return [t('auth.forgotTitle'), '<p>' + esc(t('auth.forgotText')) + '</p><button type="button" class="btn btn-danger" data-a="resetAll">' + esc(t('auth.forgotReset')) + '</button>'];
   }
   function sheetConfirm() {
@@ -1248,7 +1222,6 @@
       if (g.saved > 0) openSheet('confirm', { title: g.name, text: t('goal.delConfirm', M(g.saved)), yes: t('goal.del'), fn: doDel });
       else { ui.sheet = null; doDel(); }
     },
-    notif(el) { S.profile.notif[el.dataset.v] = !S.profile.notif[el.dataset.v]; commit(); },
     ruleDel(el) { const before = snapshot(); delete S.rules[el.dataset.v]; NZ.save(S); render(); toast(t('catS.changed'), restore(before)); },
     async logout(el) {
       if (!SERVER() || !S.account || !S.account.server) { S.session = false; ui.authMode = 'in'; commit(); return; }
@@ -1401,7 +1374,7 @@
   NZ.app = {
     get state() { return S; }, set state(v) { S = v; }, render, ui, A, pullShared,
     // помощники для money.js / more.js
-    openSheet, closeSheet, renderSheet, toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
+    openSheet, closeSheet, renderSheet, langSwitch, avatarHtml: (size, who) => NZ.avatarHtml(size, who), toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
     onSessionExpired() { ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
   };
   if (SERVER() && S.session && S.sync) setTimeout(() => NZ.sync.run(), 300);

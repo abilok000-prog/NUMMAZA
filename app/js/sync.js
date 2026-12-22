@@ -137,6 +137,7 @@
       goneReps.forEach((id) => { if (!st.txs.some((x) => x.id === id) && NZ.skipRepeat(st, id)) skips++; });
       if (NZ.applyRepeats(st, NZ.today()) || skips) NZ.save(st);
       safeRender();
+      if (NZ.refreshMe) NZ.refreshMe(); // имя и фото — не чаще раза в 5 минут
       return { ok: true, changed: total };
     } catch (e) {
       const cur = NZ.app.state;
