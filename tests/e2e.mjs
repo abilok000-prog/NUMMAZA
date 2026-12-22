@@ -74,11 +74,17 @@ const safe = await page.locator('.safe-v').innerText();
 ok(/\d/.test(safe) && safe.includes('₸'), '«Сегодня можно» посчитано: ' + safe.replace(/\s/g, ' '));
 await page.locator('.safe-btn').click();
 ok(await page.locator('.formula').isVisible(), 'формула раскрывается по нажатию');
-await page.locator('.day:not([disabled])').first().click();
-ok((await page.locator('.day[aria-pressed="true"]').count()) === 1, 'день календаря выбирается');
-await page.getByRole('button', { name: 'Предыдущий месяц' }).click();
-ok((await text()).includes('октябрь'), 'календарь листается на прошлый месяц');
-ok((await page.locator('.tip').count()) >= 1, 'советы Numa показаны: ' + (await page.locator('.tip').count()));
+ok(await page.locator('.home-grid .cal, a.ask, [data-a="themeToggle"], .safe-mini').count() === 0, 'на обзоре нет календаря, «Спросите Numa», кнопки темы и повтора суммы');
+ok(await page.locator('[data-a="donut"][data-v="period"]').getAttribute('aria-pressed') === 'true', 'диаграмма открывается на «Период»');
+ok(await page.locator('.wal [data-a="accNew"]').isVisible() && await page.locator('.wal [data-a="accOpen"]').count() === 0, 'кошелёк виден и без счетов, есть «+ Счёт»');
+const blocks = () => page.evaluate(() => ['.safe', '.wal', '.tips', '.donut', '#up-h', '#g-h', '#r-h'].map((q) => { const e = document.querySelector(q); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
+const order = (await blocks()).filter((y) => y !== null);
+ok(order.length >= 6 && order.every((y, i) => !i || y > order[i - 1]), 'порядок обзора: сегодня, кошелёк, совет, диаграмма, списания, цели, операции');
+ok(await page.locator('.home-grid [data-a="openTx"]').count() === 3, 'последних операций три');
+ok((await page.locator('.tip').count()) === 1, 'один совет строкой');
+await page.locator('[data-a="tipsMore"]').click();
+ok((await page.locator('.tip').count()) > 1, '«Ещё N» раскрывает остальные советы: ' + (await page.locator('.tip').count()));
+await page.locator('[data-a="tipsMore"]').click();
 ok(await page.locator('.fab').isVisible(), 'кнопка «+» есть на обзоре');
 
 console.log('4. Добавление операции и отмена');
@@ -118,6 +124,10 @@ await shot('05-statements');
 
 console.log('6. Исправление категории');
 await page.goto(url + '#ops');
+await page.locator('.day:not([disabled])').first().click();
+ok((await page.locator('.day[aria-pressed="true"]').count()) === 1, 'календарь на «Операциях»: день выбирается');
+await page.getByRole('button', { name: 'Предыдущий месяц' }).click();
+ok((await text()).toLowerCase().includes('октябрь'), 'календарь листается на прошлый месяц');
 await page.getByRole('button', { name: 'проверьте', exact: true }).click();
 const reviewN = await page.locator('.li-btn').count();
 ok(reviewN >= 1, 'фильтр «проверьте» находит сомнительные операции: ' + reviewN);
@@ -251,6 +261,12 @@ for (let i = 0; i < 3; i++) { await page.waitForSelector('[data-a="onbNext"]'); 
 await page.getByRole('button', { name: 'Попробовать на примере' }).click();
 await page.waitForSelector('.safe-v');
 ok((await text()).includes('пример данных'), 'пример данных загружен и помечен');
+const homeH = await page.evaluate(() => document.documentElement.scrollHeight);
+ok(homeH <= 2110, 'обзор с примером данных не длиннее 2,5 экранов: ' + homeH + 'px');
+await page.evaluate(() => { location.hash = 'statements'; });
+await page.waitForSelector('#file', { state: 'attached' });
+ok(await page.locator('[data-a="loadDemo"]').count() === 0, 'пример данных не предлагается, когда операции уже есть');
+await page.evaluate(() => { location.hash = 'home'; });
 await page.getByRole('button', { name: 'Удалить пример' }).click();
 ok(await page.evaluate(() => window.NZ.app.state.txs.length) === 0, 'пример удаляется одной кнопкой');
 
@@ -452,6 +468,126 @@ await page.locator('[data-a="mic"]').click();
 await page.waitForSelector('text=Не расслышала');
 ok(true, 'пустое распознавание — подсказка, а не пустой вопрос');
 await shot('20-numa-voice');
+
+console.log('\n21. Версия 1.6: кошелёк на «Обзоре», фильтры, правка, повтор, перевод');
+// Отдельное устройство с двумя счетами и той же выпиской, что в начале теста
+const c16 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+await c16.addInitScript(() => { window.NZ = { _fakeToday: '2026-11-04' }; });
+const p6 = await c16.newPage();
+p6.on('pageerror', (e) => errors.push('1.6 pageerror: ' + e.message));
+p6.on('console', (m) => { if (m.type() === 'error' || /i18n/.test(m.text())) errors.push('1.6: ' + m.text()); });
+const st6 = (f, a) => p6.evaluate(f, a);
+const go6 = async (r) => { await p6.goto(url + '#' + r); await p6.waitForTimeout(60); };
+const day6 = async (d) => { await p6.addInitScript((x) => { window.NZ = { _fakeToday: x }; }, d); await p6.reload(); await p6.waitForSelector('.safe-v'); };
+const type6 = async (v) => { for (const k of v) await p6.locator('.keypad [data-v="' + k + '"]').click(); };
+await p6.goto(url);
+await st6(() => { const s = NZ.app.state; s.account = { login: 'a@b.kz', name: 'Айдана' }; s.session = true; Object.assign(s.profile, { onboarded: true, lang: 'ru', income: 650000 }); NZ.app.commit(); });
+for (const [name, bal] of [['Карта', '100000'], ['Наличные', '5000']]) {
+  await p6.locator('.wal [data-a="accNew"]').click();
+  await p6.fill('#acc-name', name); await p6.fill('#acc-bal', bal);
+  await p6.locator('.sheet [type="submit"]').click();
+}
+ok(await p6.locator('.wal [data-a="accOpen"]').count() === 2 && (await p6.locator('.wal-sum').innerText()).replace(/\s/g, '') === '105000₸', '«+ Счёт» на обзоре добавляет счёт, сумма верная');
+await go6('wallet');
+ok(!(await p6.locator('#app').innerText()).includes('Курс'), 'курс валют скрыт без валютного счёта');
+await go6('statements');
+ok(await p6.locator('[data-a="loadDemo"]').count() === 1 && await p6.locator('details.how-more').count() === 0, 'до первой загрузки: инструкция развёрнута, пример доступен');
+await p6.setInputFiles('#file', PDF);
+await p6.waitForFunction(() => NZ.app.state.txs.length === 88 && !NZ.app.ui.importing, null, { timeout: 15000 });
+ok(await p6.locator('details.how-more:not([open])').count() === 1, 'после загрузки инструкция свёрнута в строку');
+
+// Фильтры и сумма найденного
+await go6('ops');
+const num6 = async (q) => +(await p6.locator(q).innerText()).replace(/\D/g, '');
+const want = await st6(() => { const l = NZ.app.state.txs.filter((x) => !x.own); return [NZ.sum(l.filter((x) => x.amount < 0), (x) => -x.amount), NZ.sum(l.filter((x) => x.amount > 0), (x) => x.amount)].map(Math.round); });
+ok(await num6('#ops-exp') === want[0] && await num6('#ops-inc') === want[1], 'сумма всех операций без переводов между своими счетами');
+await p6.locator('[data-a="opsType"][data-v="exp"]').click();
+await p6.selectOption('#ops-cat', 'cafe');
+await p6.selectOption('#ops-per', 'prev');
+const cafe = await st6(() => { const p = NZ.period(NZ.today(), 5); const q = NZ.period(NZ.addDays(p.start, -1), 5); return Math.round(NZ.sum(NZ.spendIn(NZ.app.state.txs, q.start, p.start).filter((x) => x.cat === 'cafe'), (x) => -x.amount)); });
+ok(cafe > 0 && await num6('#ops-exp') === cafe && await p6.locator('#ops-inc').count() === 0, 'фильтр «расход, кафе, прошлый период»: ' + cafe);
+await p6.selectOption('#ops-per', 'own');
+await p6.fill('[data-k="from"]', '2026-10-10'); await p6.fill('[data-k="to"]', '2026-10-12');
+const own = await st6(() => Math.round(NZ.sum(NZ.spendIn(NZ.app.state.txs, '2026-10-10', '2026-10-13').filter((x) => x.cat === 'cafe'), (x) => -x.amount)));
+ok(await num6('#ops-exp') === own, 'свои даты включают обе границы: ' + own);
+await p6.locator('[data-a="opsReset"]').click();
+ok(await p6.locator('.cal').isVisible(), '«Сбросить» возвращает весь список и календарь');
+
+// Правка операции из выписки
+await p6.locator('#ops-list [data-a="openTx"]').first().click();
+const id6 = await st6(() => NZ.app.ui.sheetData.id);
+await p6.locator('[data-a="txEdit"]').click();
+await p6.fill('#tx-sum', '0'); await p6.fill('#tx-name', ' '); await p6.fill('#tx-date', '2027-01-01');
+await p6.locator('.sheet [type="submit"]').click();
+ok(await p6.locator('.sheet .err').count() === 3, 'пустое название, нулевая сумма и будущая дата не сохраняются');
+await p6.fill('#tx-sum', '1 234,50'); await p6.fill('#tx-name', 'Моя покупка'); await p6.fill('#tx-date', '2026-10-20');
+await p6.selectOption('#tx-acc', { label: 'Карта' });
+await p6.locator('.sheet [type="submit"]').click();
+const ed = await st6((id) => { const x = NZ.app.state.txs.find((y) => y.id === id); return [Math.abs(x.amount), x.merchant, x.date, !!x.acc, !!x.orig].join('|'); }, id6);
+ok(ed === '1234.5|Моя покупка|2026-10-20|true|true', 'сумма, название, дата и счёт изменены: ' + ed);
+await p6.locator('.toast-in button').click();
+ok(await st6((id) => !NZ.app.state.txs.find((y) => y.id === id).orig, id6), 'правку можно отменить из тоста');
+await st6((id) => { NZ.app.openSheet('txEdit', { id }); }, id6);
+await p6.fill('#tx-sum', '777'); await p6.fill('#tx-date', '2026-10-20'); await p6.locator('.sheet [type="submit"]').click();
+await go6('statements');
+await p6.setInputFiles('#file', PDF);
+await p6.waitForSelector('text=Уже были загружены', { timeout: 15000 });
+ok(await st6(() => NZ.app.state.txs.length) === 88, 'исправленная операция не задвоилась при повторной загрузке');
+
+// Каждый месяц
+await go6('home');
+await p6.locator('.fab').click();
+await type6(['9', '000']);
+await p6.locator('[data-a="addCat"][data-v="home"]').click();
+await p6.fill('#add-where', 'Гараж');
+await p6.locator('[data-a="addRep"]').click();
+ok((await p6.locator('#rep-next').innerText()).includes('4 декабря'), 'видна дата следующей записи');
+await p6.locator('[data-a="addSave"]').click();
+const reps = () => st6(() => NZ.app.state.txs.filter((x) => x.merchant === 'Гараж').map((x) => x.date).join(','));
+ok(await reps() === '2026-11-04' && await st6(() => NZ.app.state.repeats.length) === 1, 'ежемесячный расход: первая запись и один повтор');
+await p6.reload(); await p6.waitForSelector('.safe-v');
+ok(await reps() === '2026-11-04', 'перезапуск не создаёт дубль');
+await day6('2026-12-04');
+ok(await reps() === '2026-11-04,2026-12-04', 'через месяц появилась ровно одна запись');
+await p6.locator('.home-grid [data-a="openTx"]').filter({ hasText: 'Гараж' }).first().click();
+await p6.locator('[data-a="delTx"]').click();
+await p6.reload(); await p6.waitForSelector('.safe-v');
+ok(await reps() === '2026-11-04', 'удалённая запись месяца не возвращается');
+await day6('2027-01-01');
+await p6.locator('[data-a="repOpen"]').filter({ hasText: 'Гараж' }).click();
+await p6.locator('[data-a="repStop"]').click();
+ok(await st6(() => NZ.app.state.repeats.length) === 0 && await reps() === '2026-11-04' && await p6.locator('[data-a="repOpen"]').count() === 0, 'повтор останавливается из «Ближайших списаний», прошлая запись осталась');
+await day6('2026-11-04');
+
+// Перевод между своими счетами
+const money6 = () => st6(() => { const s = NZ.app.state; const st = NZ.safeToday(s, NZ.today()); return { bal: s.accounts.map((a) => NZ.accBalance(s, a)), same: JSON.stringify([st.value, st.spentToday, st.spentBefore, NZ.breakdown(s, '2026-01-01', '2026-12-31').total, NZ.netWorth(s).assets]) }; });
+const m0 = await money6();
+await p6.locator('.fab').click();
+await p6.locator('[data-a="addType"][data-v="transfer"]').click();
+await type6(['2', '000']);
+await p6.locator('[data-a="addSave"]').click();
+const m1 = await money6();
+ok(m1.bal[0] === m0.bal[0] - 2000 && m1.bal[1] === m0.bal[1] + 2000 && m1.same === m0.same, 'перевод меняет только остатки: ' + m1.bal.join(' и '));
+await go6('ops');
+ok(await p6.locator('#ops-list li').filter({ hasText: 'Карта → Наличные' }).count() === 1, 'перевод виден в списке');
+await p6.locator('[data-a="opsType"][data-v="exp"]').click();
+ok(await p6.locator('#ops-list li').filter({ hasText: 'Карта → Наличные' }).count() === 0, 'перевод не считается расходом');
+
+// Большой список и данные версии 1.5
+const n15 = await st6(() => {
+  const s = JSON.parse(JSON.stringify(NZ.app.state));
+  delete s.cats; delete s.repeats; delete s.profile.lastAcc;
+  for (let i = 0; i < 3000; i++) s.txs.push({ id: 'old' + i, date: NZ.addDays('2026-11-04', -(i % 300)), amount: -100 - i, raw: 'OLD ' + i, op: 'manual', cat: 'groceries', own: false, merchant: 'OLD ' + i, confidence: 1, source: 'manual' });
+  localStorage.setItem('nummaza.v1', JSON.stringify(s));
+  return s.txs.length;
+});
+await p6.reload(); await go6('ops');
+ok(await st6((n) => { const s = NZ.app.state; return s.txs.length === n && s.accounts.length === 2 && s.imports.length === 1 && Array.isArray(s.repeats) && Array.isArray(s.cats); }, n15), 'данные 1.5 без cats и repeats открываются без потерь');
+ok(await p6.locator('#ops-list [data-a="openTx"]').count() === 100, 'большой список показан порцией по 100');
+await p6.locator('[data-a="opsMore"]').click();
+ok(await p6.locator('#ops-list [data-a="openTx"]').count() === 200, '«Показать ещё» добавляет следующую сотню');
+errors.push(...(await st6(() => NZ.missing)).map((k) => 'нет строки ' + k));
+await c16.close();
 
 const missing = await page.evaluate(() => window.NZ.missing);
 ok(missing.length === 0, 'нет непереведённых строк' + (missing.length ? ': ' + missing.join(', ') : ''));

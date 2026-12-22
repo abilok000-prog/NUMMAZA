@@ -23,6 +23,7 @@
 
   /* ================= КОШЕЛЁК: счета и рассрочки ================= */
   const ACC_TYPES = ['card', 'cash', 'deposit', 'other'];
+  const accIcon = (a, size) => '<span class="acc-ic" aria-hidden="true">' + icon({ card: 'card', cash: 'cash', deposit: 'bank' }[a.type] || 'wallet', size || 20) + '</span>';
   function viewWallet() {
     const s = S();
     const td = NZ.today();
@@ -31,7 +32,7 @@
     const r = NZ.rates;
     const accs = (s.accounts || []).map((a) => {
       const bal = NZ.accBalance(s, a);
-      return '<li><button type="button" class="li li-btn" data-a="accOpen" data-v="' + a.id + '"><span class="acc-ic">' + esc(t('acc.ic.' + (a.type || 'other'))) + '</span><span class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(t('acc.type.' + (a.type || 'other'))) + (a.cur !== 'KZT' ? ' · ≈ ' + esc(M(NZ.toKZT(bal, a.cur))) : '') + '</span></span><b>' + esc(NZ.fmtCur(bal, a.cur)) + '</b></button></li>';
+      return '<li><button type="button" class="li li-btn" data-a="accOpen" data-v="' + a.id + '">' + accIcon(a) + '<span class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(t('acc.type.' + (a.type || 'other'))) + (a.cur !== 'KZT' ? ' · ≈ ' + esc(M(NZ.toKZT(bal, a.cur))) : '') + '</span></span><b>' + esc(NZ.fmtCur(bal, a.cur)) + '</b></button></li>';
     }).join('');
     const loans = (s.loans || []).map((l) => ({ l, st: NZ.loanState(l, td) })).sort((a, b) => (a.st.done - b.st.done) || ((a.st.nextDue || '9') < (b.st.nextDue || '9') ? -1 : 1)).map(({ l, st }) =>
       '<li><button type="button" class="li li-btn loan" data-a="loanOpen" data-v="' + l.id + '"><span class="grow stack-6"><span class="row-between"><b>' + esc(l.name) + '</b><b>' + (st.done ? '<span class="pill pill-ok">' + esc(t('loan.done')) + '</span>' : M(l.monthly) + esc(t('loan.perMonth'))) + '</b></span>' +
@@ -41,26 +42,23 @@
       '<section class="card card-ink stack-6" aria-labelledby="nw-h"><span id="nw-h" class="small">' + esc(t('wal.net')) + '</span><b class="h1">' + M(nw.net) + '</b><span class="small">' + esc(t('wal.netSub', M(nw.assets), M(nw.debt))) + '</span></section>' +
       '<section class="card stack-10" aria-labelledby="acc-h"><div class="row-between"><h2 id="acc-h" class="h3">' + esc(t('acc.title')) + '</h2><button type="button" class="btn btn-sm" data-a="accNew">' + esc(t('acc.add')) + '</button></div>' +
       (accs ? '<ul class="list">' + accs + '</ul>' : '<p class="muted small">' + esc(t('acc.empty')) + '</p>') +
-      '<p class="small muted">' + esc(t('acc.rates', r.date ? NZ.fmtDate(r.date) : t('acc.ratesOld'), NZ.fmtCur(r.USD, 'KZT').replace(' ₸', ''), NZ.fmtCur(r.EUR, 'KZT').replace(' ₸', ''), String(r.RUB).replace('.', NZ.lang === 'en' ? '.' : ','))) + '</p></section>' +
+      ((s.accounts || []).some((a) => a.cur !== 'KZT') ? '<p class="small muted">' + esc(t('acc.rates', r.date ? NZ.fmtDate(r.date) : t('acc.ratesOld'), NZ.fmtCur(r.USD, 'KZT').replace(' ₸', ''), NZ.fmtCur(r.EUR, 'KZT').replace(' ₸', ''), String(r.RUB).replace('.', NZ.lang === 'en' ? '.' : ','))) + '</p>' : '') + '</section>' +
       '<section class="card stack-10" aria-labelledby="loan-h"><div class="row-between"><h2 id="loan-h" class="h3">' + esc(t('loan.title')) + '</h2><button type="button" class="btn btn-sm" data-a="loanNew">' + esc(t('loan.add')) + '</button></div>' +
       (ls.count ? '<p class="small">' + esc(t('loan.sum', M(ls.monthly), M(ls.leftSum))) + '</p>' : '') +
       (loans ? '<ul class="list">' + loans + '</ul>' : '<p class="muted small">' + esc(t('loan.empty')) + '</p>') +
-      '<p class="small muted">' + esc(t('loan.note')) + '</p></section>';
+      (ls.count ? '<p class="small muted">' + esc(t('loan.note')) + '</p>' : '') + '</section>';
   }
   EXT.views.wallet = viewWallet;
 
-  // Карточка на «Обзоре»
-  EXT.homeCards.push(function () {
+  // Кошелёк на «Обзоре»: сумма, счета в ряд, последняя плитка — новый счёт. Виден и без счетов.
+  EXT.homeWallet = function () {
     const s = S();
-    const ls = NZ.loansSummary(s, NZ.today());
     const accs = s.accounts || [];
-    if (!ls.count && !accs.length) return '<section class="card stack-10" aria-labelledby="wal-h"><h2 id="wal-h" class="h3">' + esc(t('wal.title')) + '</h2><p class="muted small">' + esc(t('wal.emptyHome')) + '</p><a class="btn btn-sm" href="#wallet">' + esc(t('wal.open')) + '</a></section>';
-    const nw = NZ.netWorth(s);
-    return '<section class="card stack-10" aria-labelledby="wal-h"><div class="row-between"><h2 id="wal-h" class="h3">' + esc(t('wal.title')) + '</h2><a href="#wallet" class="link">' + esc(t('wal.open')) + '</a></div>' +
-      (accs.length ? '<div class="row-between"><span class="muted">' + esc(t('wal.onAccounts')) + '</span><b>' + M(nw.assets) + '</b></div>' : '') +
-      (ls.count ? '<div class="row-between"><span class="muted">' + esc(t('loan.title')) + '</span><b>' + M(ls.monthly) + esc(t('loan.perMonth')) + '</b></div>' +
-        (ls.next ? '<p class="small muted">' + esc(t('loan.nextHome', ls.next.name, NZ.fmtDate(ls.next.date), M(ls.next.amount))) + '</p>' : '') : '') + '</section>';
-  });
+    return '<section class="card wal" aria-labelledby="wal-h"><div class="row-between"><h2 id="wal-h" class="h3">' + esc(t('wal.title')) + '</h2><a href="#wallet" class="link">' + (accs.length ? '<span class="sr">' + esc(t('wal.onAccounts')) + '</span><b class="wal-sum">' + M(NZ.netWorth(s).assets) + '</b>' : esc(t('wal.open'))) + icon('chev', 16) + '</a></div>' +
+      '<div class="wal-row">' + accs.map((a) => '<button type="button" class="wal-tile" data-a="accOpen" data-v="' + a.id + '">' + accIcon(a) + '<span class="wal-n">' + esc(a.name) + '</span><b>' + esc(NZ.fmtCur(NZ.accBalance(s, a), a.cur)) + '</b></button>').join('') +
+      '<button type="button" class="wal-tile wal-new" data-a="accNew" aria-label="' + esc(t('acc.new')) + '">+ ' + esc(t('acc.tile')) + '</button>' +
+      (accs.length ? '' : '<p class="muted small">' + esc(t('wal.emptyHome')) + '</p>') + '</div></section>';
+  };
 
   // --- Счёт
   function sheetAcc() {
@@ -598,7 +596,7 @@
     if (!f || !f.family) return '';
     const st = famStats(f);
     const lim = f.family.limit;
-    return '<section class="card stack-10" aria-labelledby="fam-h"><div class="row-between"><h2 id="fam-h" class="h3">' + esc(f.family.name) + '</h2><a href="#family" class="link">' + esc(t('wal.open')) + '</a></div><div class="row-between"><span class="muted">' + esc(t('fam.month')) + '</span><b>' + M(st.total) + (lim ? ' / ' + M(lim) : '') + '</b></div>' + (lim ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(st.total / lim * 100)) + '%"></i></div>' : '') + '</section>';
+    return '<a class="card fam-line" href="#family"><b class="grow">' + esc(f.family.name) + '</b><span class="sr">' + esc(t('fam.month')) + '</span><b>' + M(st.total) + (lim ? ' / ' + M(lim) : '') + '</b>' + icon('chev', 16) + '</a>';
   });
   const famErr = (e) => ({ bad_code: t('fam.badCode'), family_full: t('fam.full'), already_in_family: t('fam.already'), offline: t('auth.errOffline') })[e.code] || t('auth.errServer');
   EXT.forms.famCreate = async function () {

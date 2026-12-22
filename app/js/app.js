@@ -16,7 +16,7 @@
   const ui = {
     route: 'home', sheet: null, sheetData: null, toast: null, showFormula: false, calYm: null, selDay: null,
     envFilter: 'all', authMode: null, pwShow: false, authErr: {}, importing: null, importResult: null, importErr: null,
-    thinking: false, recapIdx: 0, hideSums: true, add: null, opsQuery: '', opsReview: false, onbErr: null, returnFocus: null
+    thinking: false, recapIdx: 0, hideSums: true, add: null, ops: null, onbErr: null, returnFocus: null
   };
 
   /* ---------- Иконки: единый набор NZ.ICONS (icons.js) ---------- */
@@ -72,7 +72,7 @@
   /* ---------- Маршруты ---------- */
   const ROUTES = ['home', 'envelopes', 'numa', 'statements', 'goals', 'profile', 'recap', 'delete', 'ops'];
   const TABS = [['home', 'house'], ['envelopes', 'env'], ['numa', 'chat'], ['goals', 'flag'], ['ops', 'list']];
-  const PARENT = { statements: 'ops', wallet: 'profile', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
+  const PARENT = { statements: 'ops', wallet: 'home', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
   const parentOf = (r) => PARENT[r] || 'home';
   const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? h : 'home'; };
   const readRoute = () => { ui.route = hashRoute(); };
@@ -227,7 +227,7 @@
     const tab = ui.route === 'statements' ? 'ops' : ui.route; // выписки живут внутри «Операций»
     const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + '<span class="ava ava-sm" aria-hidden="true">' + esc((S.account.name || '?')[0].toUpperCase()) + '</span><span>' + esc(t('nav.profile')) + '</span></a></nav>';
     const fab = ['home', 'envelopes', 'ops', 'wallet', 'family'].includes(ui.route) ? '<button type="button" class="fab" data-a="openAdd" aria-label="' + esc(t('nav.add')) + '">' + icon('plus', 26) + '</button>' : '';
-    const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, profile: viewProfile, ops: viewOps };
+    const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, profile: viewProfile };
     let html = (views[ui.route] || EXT.views[ui.route])();
     // Вложенным экранам ставим «назад» в шапку здесь, одинаково для всех
     if (['statements', 'wallet', 'family', 'profile'].includes(ui.route)) html = html.replace('<header class="page-head">', '<header class="page-head"><button type="button" class="icon-btn back-btn" data-a="back" aria-label="' + esc(t('c.back')) + '">' + icon('back', 22) + '</button>');
@@ -419,7 +419,7 @@
     const s = NZ.safeToday(S, td);
     const name = S.account.name;
     const parts = [];
-    parts.push('<header class="page-head"><div><p class="muted">' + esc(t('home.hello', name)) + '</p><h1 class="h2">' + esc(NZ.fmtDate(td, true)) + '</h1></div><div class="row-gap">' + themeBtn() + '<a class="ava" href="#profile" aria-label="' + esc(t('nav.profile')) + '">' + esc(name[0].toUpperCase()) + '</a></div></header>');
+    parts.push('<header class="page-head"><div><p class="muted">' + esc(t('home.hello', name)) + '</p><h1 class="h2">' + esc(NZ.fmtDate(td, true)) + '</h1></div><a class="ava-link" href="#profile" aria-label="' + esc(t('nav.profile')) + '">' + (NZ.app.avatarHtml ? NZ.app.avatarHtml(44) : '<span class="ava" aria-hidden="true">' + esc((name || '?')[0].toUpperCase()) + '</span>') + '</a></header>');
     parts.push(updateBanner() || iosBanner());
     if (S.demo) parts.push('<div class="banner"><span>' + esc(t('home.demo')) + '</span><button type="button" class="link" data-a="rmDemo">' + esc(t('home.demoRm')) + '</button></div>');
     const prevYm = NZ.addMonths(NZ.ym(td), -1);
@@ -433,10 +433,9 @@
       frow('÷ ' + t('home.fDays'), String(s.daysLeft)) + frow('= ' + t('home.fPerDay'), M(Math.max(0, s.perDay))) + frow('− ' + t('home.fToday'), M(s.spentToday)) + '</dl>' : '';
     parts.push('<section class="safe" aria-labelledby="safe-h"><button type="button" class="safe-btn" data-a="formula" aria-expanded="' + ui.showFormula + '"><span id="safe-h" class="safe-l">' + esc(t('home.safe')) + '</span><span class="safe-v" data-count="' + s.value + '">' + M(s.value) + '</span><span class="safe-s">' + esc(S.profile.income ? t('home.daysLeft', t('c.days', s.daysLeft), M(Math.max(0, s.leftTotal))) : t('home.noIncome')) + '</span>' +
       (s.raw < 0 ? '<span class="safe-over">' + esc(t('home.overspend', M(-s.raw), t('c.days', Math.max(1, s.daysLeft - 1)), M(s.perDayCut))) + '</span>' : '') +
-      '<span class="safe-how">' + esc(t('home.how')) + ' ' + icon('chev', 14) + '</span></button>' + formula +
-      '<div class="safe-mini"><div><span>' + esc(t('home.spent')) + '</span><b>' + M(NZ.sum(NZ.spendIn(S.txs, s.period.start, NZ.addDays(td, 1)), (x) => -x.amount)) + '</b></div><div><span>' + esc(t('home.toGoals')) + '</span><b>' + M(s.savings) + '</b></div></div></section>');
-
-    parts.push('<a class="ask" href="#numa">' + icon('chat') + '<span>' + esc(t('home.ask')) + '</span></a>');
+      '<span class="safe-how">' + esc(t('home.how')) + ' ' + icon('chev', 14) + '</span></button>' + formula + '</section>');
+    parts.push(EXT.homeWallet());
+    parts.push(tipsCard());
 
     if (noData) {
       parts.push('<section class="card empty"><h2 class="h3">' + esc(t('home.emptyT')) + '</h2><p class="muted">' + esc(t('home.emptyS')) + '</p><div class="row-gap wrap"><a class="btn btn-primary" href="#statements">' + icon('upload', 18) + esc(t('home.loadSt')) + '</a><button type="button" class="btn" data-a="openAdd">' + icon('plus', 18) + esc(t('home.addFirst')) + '</button></div></section>');
@@ -444,12 +443,9 @@
 
     const grid = [];
     if (!noData) grid.push(donutCard());
-    if (!noData) grid.push(calendarCard(s));
-    if (S.profile.notif.pay) grid.push('<section class="card" aria-labelledby="up-h"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (s.upcomingList.length ? '<ul class="list">' + s.upcomingList.map((u) => '<li class="li"><span class="dot" style="background:' + NZ.cat(u.cat).color + '"></span><span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date)) + ' · ' + esc(NZ.catName(u.cat)) + '</span></span><b>' + M(-u.amount) + '</b></li>').join('') + '</ul>' : '<p class="muted">' + esc(t('home.upNone')) + '</p>') + '</section>');
-    const tips = S.profile.notif.tips ? NZ.tips(S, td) : [];
-    if (tips.length) grid.push('<section class="span-2" aria-labelledby="tips-h"><h2 id="tips-h" class="h3">' + esc(t('home.tipsH')) + '</h2><div class="tips">' + tips.map(tipCard).join('') + '</div></section>');
-    EXT.homeCards.forEach((f) => { const h = f(s); if (h) grid.push(h); });
+    if (S.profile.notif.pay && s.upcomingList.length) grid.push(upcomingCard(s.upcomingList));
     grid.push(goalsStrip());
+    EXT.homeCards.forEach((f) => { const h = f(s); if (h) grid.push(h); });
     if (!noData) grid.push(recentCard());
     parts.push('<div class="home-grid">' + grid.join('') + '</div>');
     return parts.join('');
@@ -459,7 +455,7 @@
   // Круглая диаграмма: на что ушли деньги сегодня / за 7 дней / за период
   function donutCard() {
     const td = today();
-    const mode = ui.donut || 'today';
+    const mode = ui.donut || 'period';
     const from = mode === 'today' ? td : mode === 'week' ? NZ.addDays(td, -6) : NZ.period(td, S.profile.payday).start;
     const b = NZ.breakdown(S, from, td);
     const R = 42; const L = 2 * Math.PI * R;
@@ -507,30 +503,45 @@
       '<div class="cal-head" aria-hidden="true">' + t('wd').map((w) => '<span>' + w + '</span>').join('') + '</div><div class="cal">' + cells + '</div>' +
       '<div class="legend" aria-hidden="true"><span class="small muted">0</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span class="small muted">' + esc(t('home.over')) + '</span></div>' +
       '<div class="day-panel"><div class="row-between"><div><span class="muted small">' + esc(NZ.fmtDate(sel, true)) + '</span><b class="h3 block">' + M(daySum) + '</b></div>' + (daySum ? '<span class="pill ' + (over ? 'pill-warn' : 'pill-ok') + '">' + esc(over ? t('home.over') : t('home.within')) + '</span>' : '') + '</div>' +
-      (ops.length ? '<ul class="list">' + ops.map(txRow).join('') + '</ul>' : '') + '</div></section>';
+      (ui.selDay === sel && ops.length ? '<ul class="list">' + ops.map(txRow).join('') + '</ul>' : '') + '</div></section>';
   }
   function txRow(x) {
-    return '<li><button type="button" class="li li-btn" data-a="openTx" data-v="' + x.id + '"><span class="dot" style="background:' + NZ.txCat(x).color + '"></span><span class="grow"><b>' + esc(x.merchant) + '</b><span class="muted small">' + esc(NZ.txCatName(x)) + (x.own ? ' · ' + esc(t('st.notSpend')) : '') + (x.confidence < 0.7 && !x.own ? ' · <span class="warn-t">' + esc(t('st.check')) + '</span>' : '') + '</span></span><b class="' + (x.amount > 0 ? 'pos' : '') + '">' + M(x.amount, { sign: true }) + '</b></button></li>';
+    const note = x.transfer ? '' : (x.own ? ' · ' + esc(t('st.notSpend')) : '') + (NZ.repeatOf(S, x) ? ' · ' + esc(t('rep.every')) : '') + (x.confidence < 0.7 && !x.own ? ' · <span class="warn-t">' + esc(t('st.check')) + '</span>' : '');
+    return '<li><button type="button" class="li li-btn" data-a="openTx" data-v="' + esc(x.id) + '">' + NZ.catIcon(NZ.txCat(x).id, 18) + '<span class="grow"><b>' + esc(x.merchant) + '</b><span class="muted small">' + esc(x.transfer ? t('tr.tab') : NZ.txCatName(x)) + note + '</span></span><b class="' + (x.amount > 0 && !x.own ? 'pos' : '') + '">' + M(x.transfer ? Math.abs(x.amount) : x.amount, { sign: !x.transfer }) + '</b></button></li>';
   }
-  function tipCard(tp) {
+  // Один совет строкой, остальные — по «Ещё N». Рассрочки уже есть в «Ближайших списаниях».
+  function tipsCard() {
+    const tips = S.profile.notif.tips ? NZ.tips(S, today()).filter((x) => x.kind !== 'inst') : [];
+    if (!tips.length) return '';
+    const more = tips.length - 1;
+    return '<section class="card tips" aria-labelledby="tips-h"><h2 id="tips-h" class="small muted">' + esc(t('home.tipsH')) + '</h2>' +
+      (ui.tipsAll ? tips : tips.slice(0, 1)).map((x, i) => tipCard(x, i || !more ? '' : '<button type="button" class="link small muted" data-a="tipsMore" aria-expanded="' + !!ui.tipsAll + '">' + esc(ui.tipsAll ? t('home.less') : t('home.more', more)) + '</button>')).join('') + '</section>';
+  }
+  function tipCard(tp, extra) {
     const C = (c) => NZ.catName(c);
-    let title = ''; let body = '';
-    if (tp.kind === 'cafe') { title = t('tip.cafe', tp.n, tp.pct); body = t('tip.cafeB', M(tp.save)); }
-    if (tp.kind === 'cafe2') { title = t('tip.cafe2', tp.n); body = t('tip.cafeB', M(tp.save)); }
-    if (tp.kind === 'subs') { title = t('tip.subs', tp.n, M(tp.sum)); body = t('tip.subsB'); }
-    if (tp.kind === 'inst') { title = t('tip.inst', M(tp.sum), NZ.fmtDate(tp.date)); body = t('tip.instB'); }
-    if (tp.kind === 'weekday') { title = t('tip.weekday', t('wdPlural')[tp.day], tp.pct); body = t('tip.weekdayB'); }
-    if (tp.kind === 'env') { title = t('tip.env', C(tp.cat), M(tp.by)); body = t('tip.envB', M(tp.amount), C(tp.from)); }
-    const actKey = tp.action.indexOf('numa:') === 0 ? tp.action.slice(5) : tp.action;
-    return '<article class="tip"><h3 class="h4">' + esc(title) + '</h3><p class="muted small">' + esc(body) + '</p><div class="tip-foot"><span class="small muted">' + esc(t('home.saveL')) + '</span><b class="strong">' + (tp.save ? '≈ ' + M(tp.save) : esc(t('tip.noSave'))) + '</b></div><div class="row-gap"><button type="button" class="btn btn-sm btn-primary" data-a="tipAct" data-v="' + tp.id + '">' + esc(t('tip.act.' + actKey)) + '</button><button type="button" class="link small" data-a="tipHide" data-v="' + tp.id + '">' + esc(t('tip.hide')) + '</button></div></article>';
+    const text = tp.kind === 'cafe' ? t('tip.cafe', tp.n, tp.pct) : tp.kind === 'cafe2' ? t('tip.cafe2', tp.n) : tp.kind === 'subs' ? t('tip.subs', tp.n, M(tp.sum)) :
+      tp.kind === 'weekday' ? t('tip.weekday', t('wdPlural')[tp.day], tp.pct) : t('tip.env', C(tp.cat), M(tp.by), M(tp.amount), C(tp.from));
+    return '<div class="tip"><div class="grow"><p>' + esc(text) + '</p><div class="tip-act"><button type="button" class="link small" data-a="tipAct" data-v="' + tp.id + '">' + esc(t('tip.act.' + tp.action.replace('numa:', ''))) + '</button>' + extra + '</div></div>' +
+      '<button type="button" class="icon-btn icon-btn-sm" data-a="tipHide" data-v="' + tp.id + '" aria-label="' + esc(t('tip.hide')) + '">' + icon('close', 16) + '</button></div>';
+  }
+  // Ближайшие списания: нажатие открывает рассрочку или ежемесячную операцию (там её можно остановить)
+  function upcomingCard(list) {
+    const n = ui.upAll ? list.length : 3;
+    const row = (u) => {
+      const inner = NZ.catIcon(u.cat, 18) + '<span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date) + (u.rep ? ' · ' + t('rep.every') : '')) + '</span></span><b>' + M(-u.amount) + '</b>';
+      const act = u.rep ? 'data-a="repOpen" data-v="' + esc(u.rep) + '"' : u.loan ? 'data-a="loanOpen" data-v="' + esc(u.loan) + '"' : '';
+      return act ? '<li><button type="button" class="li li-btn" ' + act + '>' + inner + '</button></li>' : '<li class="li">' + inner + '</li>';
+    };
+    return '<section class="card" aria-labelledby="up-h"><div class="row-between"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (list.length > 3 ? '<button type="button" class="link" data-a="upMore" aria-expanded="' + !!ui.upAll + '">' + esc(ui.upAll ? t('home.less') : t('home.more', list.length - 3)) + '</button>' : '') + '</div><ul class="list">' + list.slice(0, n).map(row).join('') + '</ul></section>';
   }
   function goalsStrip() {
     const gs = S.goals.filter((g) => g.saved < g.target);
-    return '<section class="card" aria-labelledby="g-h"><div class="row-between"><h2 id="g-h" class="h3">' + esc(t('home.goalsH')) + '</h2><a href="#goals" class="link">' + esc(t('home.allGoals')) + '</a></div>' +
-      (gs.length ? '<ul class="list">' + gs.slice(0, 3).map((g) => { const st = NZ.goalStatus(g, today()); return '<li class="goal-mini"><div class="row-between"><b>' + esc(g.name) + '</b><span class="small muted">' + st.pct + '%</span></div><div class="bar"><i style="width:' + st.pct + '%"></i></div><span class="small muted">' + M(g.saved) + ' / ' + M(g.target) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">' + esc(t('goal.emptyS')) + '</p><a class="btn btn-sm" href="#goals">' + esc(t('goal.add')) + '</a>') + '</section>';
+    if (!gs.length) return '';
+    return '<section class="card" aria-labelledby="g-h"><div class="row-between"><h2 id="g-h" class="h3">' + esc(t('home.goalsH')) + '</h2><a href="#goals" class="link">' + esc(t('home.allGoals')) + '</a></div><ul class="list">' +
+      gs.slice(0, 3).map((g) => { const st = NZ.goalStatus(g, today()); return '<li class="li goal-line">' + icon(NZ.goalIcon(g.name), 20) + '<b class="goal-n">' + esc(g.name) + '</b><span class="bar"><i style="width:' + st.pct + '%"></i></span><b>' + st.pct + '%</b></li>'; }).join('') + '</ul></section>';
   }
   function recentCard() {
-    const list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 6);
+    const list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);
     return '<section class="card" aria-labelledby="r-h"><div class="row-between"><h2 id="r-h" class="h3">' + esc(t('home.recentH')) + '</h2><a href="#ops" class="link">' + esc(t('st.allOps')) + '</a></div><ul class="list">' + list.map(txRow).join('') + '</ul></section>';
   }
 
@@ -646,9 +657,13 @@
         (r.dups ? '<p class="small muted">' + esc(t('st.dups', r.dups)) + '</p>' : '') +
         (r.review ? '<div class="row-between banner"><span>' + esc(t('st.review', r.review)) + '</span><a class="btn btn-sm" href="#ops" data-a="reviewOps">' + esc(t('st.reviewBtn')) + '</a></div>' : '') + '</section>';
     }
-    out += '<section class="card stack-14"><h2 class="h3">' + esc(t('st.howH')) + '</h2><ol class="how">' + t('st.how').map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
+    // После первой удачной загрузки инструкция свёрнута в строку
+    const how = '<ol class="how">' + t('st.how').map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>';
+    const known = S.imports.some((x) => !x.demo);
+    out += '<section class="card stack-14">' + (known ? '' : '<h2 class="h3">' + esc(t('st.howH')) + '</h2>' + how) +
       '<label class="drop" for="file">' + icon('upload', 30) + '<b>' + esc(t('st.choose')) + '</b><span class="small muted">' + esc(t('st.formats')) + '</span><input id="file" type="file" accept=".pdf,.csv,application/pdf,text/csv" data-ch="file"></label>' +
-      '<button type="button" class="btn" data-a="loadDemo">' + esc(onb ? t('onb.demo') : t('st.demo')) + '</button>' +
+      (known ? '<details class="how-more"><summary>' + esc(t('st.howShort')) + icon('chev', 16) + '</summary>' + how + '</details>' : '') +
+      (S.txs.length ? '' : '<button type="button" class="btn" data-a="loadDemo">' + esc(onb ? t('onb.demo') : t('st.demo')) + '</button>') +
       '<p class="note">' + icon('lock', 18) + '<span>' + esc(t('st.privacy')) + '</span></p></section>';
     return out;
   }
@@ -864,24 +879,6 @@
     finishImport({ bank: 'Kaspi', txs: rows }, 'kaspi_gold_' + t('c.example') + '.pdf', true);
   }
 
-  /* ================= ВСЕ ОПЕРАЦИИ ================= */
-  function viewOps() {
-    const q = ui.opsQuery.toLowerCase();
-    let list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    if (ui.opsReview) list = list.filter((x) => x.confidence < 0.7 && !x.own);
-    if (q) list = list.filter((x) => (x.merchant + ' ' + x.raw + ' ' + NZ.txCatName(x)).toLowerCase().includes(q));
-    const groups = {};
-    list.slice(0, 300).forEach((x) => { (groups[x.date] = groups[x.date] || []).push(x); });
-    return '<header class="page-head"><h1 class="h2">' + esc(t('st.allOps')) + '</h1></header>' +
-      '<div class="row-gap wrap"><label class="search grow"><span class="sr">' + esc(t('st.search')) + '</span>' + icon('search', 18) + '<input id="ops-q" type="search" data-in="opsq" value="' + esc(ui.opsQuery) + '" placeholder="' + esc(t('st.search')) + '"></label><button type="button" class="chip-btn" data-a="opsReview" aria-pressed="' + ui.opsReview + '">' + esc(t('st.check')) + '</button></div>' +
-      '<div id="ops-list">' + opsList(groups) + '</div>';
-  }
-  function opsList(groups) {
-    const keys = Object.keys(groups);
-    if (!keys.length) return '<p class="muted">' + esc(t('st.none')) + '</p>';
-    return keys.map((d) => '<section class="card"><h2 class="small muted cap">' + esc(NZ.fmtDate(d, true)) + '</h2><ul class="list">' + groups[d].map(txRow).join('') + '</ul></section>').join('');
-  }
-
   /* ================= ЦЕЛИ ================= */
   function viewGoals() {
     const td = today();
@@ -1010,12 +1007,16 @@
     const d = S.draft && Date.now() - S.draft.ts < 10 * 60000 ? S.draft : null;
     const lastCat = (S.txs.filter((x) => x.source === 'manual' && x.amount < 0).slice(-1)[0] || {}).cat;
     ui.add = d ? Object.assign({}, d) : { type: 'exp', amount: '', cat: lastCat && NZ.MANUAL_EXP.includes(lastCat) ? lastCat : 'groceries', method: 0, date: today(), merchant: '' };
+    if (ui.add.type === 'transfer' && !NZ.ops.fixTransfer(ui.add)) Object.assign(ui.add, { type: 'exp', cat: 'groceries' });
     S.draft = null; NZ.save(S);
     openSheet('add');
     if (d) toast(t('add.draft'));
   }
+  const addTabs = (a) => '<div class="seg seg-full" role="group">' + ['exp', 'inc'].concat(NZ.ownAccs(S).length > 1 ? ['transfer'] : []).map((k) => '<button type="button" data-a="addType" data-v="' + k + '" aria-pressed="' + (a.type === k) + '">' + esc(k === 'transfer' ? t('tr.tab') : t('add.' + k)) + '</button>').join('') + '</div>';
+  const keypad = () => '<div class="keypad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'].map((k) => '<button type="button" data-a="key" data-v="' + k + '" ' + (k === 'del' ? 'aria-label="' + esc(t('add.erase')) + '"' : '') + '>' + (k === 'del' ? '←' : k) + '</button>').join('') + '</div>';
   function sheetAdd() {
     const a = ui.add;
+    if (a.type === 'transfer') return NZ.ops.sheetTransfer(a);
     const n = parseInt(a.amount || '0', 10);
     const cats = a.type === 'exp' ? NZ.MANUAL_EXP : NZ.MANUAL_INC;
     let hint = '';
@@ -1026,13 +1027,13 @@
       hint = left >= 0 ? t('add.left', NZ.catName(a.cat), M(left)) : '<span class="warn-t">' + esc(t('add.over', NZ.catName(a.cat), M(-left))) + '</span>';
     } else hint = t('add.noEnv');
     if (hint.indexOf('<span') !== 0) hint = esc(hint);
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
-    return [t('add.title'), '<div class="seg seg-full" role="group">' + ['exp', 'inc'].map((k) => '<button type="button" data-a="addType" data-v="' + k + '" aria-pressed="' + (a.type === k) + '">' + esc(t('add.' + k)) + '</button>').join('') + '</div>' +
+    return [t('add.title'), addTabs(a) +
       '<div class="amount"><output aria-live="polite" aria-label="' + esc(t('add.amount')) + '" class="' + (a.type === 'inc' ? 'pos' : '') + '">' + (a.type === 'exp' ? '−' : '+') + M(n) + '</output><span class="small">' + hint + '</span></div>' +
       '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="addCat" data-v="' + c + '" aria-pressed="' + (a.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
       '<div class="row-gap wrap">' + t('add.methods').map((m, i) => '<button type="button" class="chip-btn" data-a="addMethod" data-v="' + i + '" aria-pressed="' + (a.method === i) + '">' + esc(m) + '</button>').join('') + '</div>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('add.date')) + '</span><input type="date" id="add-date" data-ch="addDate" value="' + a.date + '" max="' + today() + '" min="' + NZ.addDays(today(), -90) + '"></label><label class="field"><span>' + esc(t('add.where')) + '</span><input id="add-where" data-in="addWhere" value="' + esc(a.merchant) + '" placeholder="' + esc(t('add.wherePh')) + '"></label></div>' +
-      '<div class="keypad">' + keys.map((k) => '<button type="button" data-a="key" data-v="' + k + '" ' + (k === 'del' ? 'aria-label="' + esc(t('add.erase')) + '"' : '') + '>' + (k === 'del' ? '←' : k) + '</button>').join('') + '</div>' +
+      NZ.ops.repeatToggle(a) +
+      keypad() +
       EXT.addExtras.map((f) => f(a)).join('') +
       '<button type="button" class="btn btn-primary btn-lg" data-a="addSave" ' + (n > 0 ? '' : 'disabled') + '>' + esc(t('c.save')) + '</button>'];
   }
@@ -1040,12 +1041,16 @@
     const a = ui.add;
     const n = parseInt(a.amount || '0', 10);
     if (!n) return;
+    if (a.date > today() || a.date < NZ.addDays(today(), -90)) { a.date = today(); renderSheet(); toast(t('txe.errDate')); return; }
+    if (a.type === 'transfer') return NZ.ops.saveTransfer(a, n);
     const before = snapshot();
     const amount = a.type === 'exp' ? -n : n;
     const merchant = a.merchant.trim() || NZ.catName(a.cat);
     const tx = { id: NZ.uid(), date: a.date, amount, raw: merchant, op: 'manual', cat: a.cat, own: false, merchant, confidence: 1, source: 'manual', method: t('add.methods')[a.method] };
     EXT.addApply.forEach((f) => f(tx, a));
+    if (a.rep) NZ.ops.startRepeat(tx);
     S.txs.push(tx);
+    if (a.rep) NZ.applyRepeats(S, today()); // прошлые месяцы и такая же строка из банка
     ui.add = null; ui.sheet = null; S.draft = null;
     NZ.save(S); render();
     toast(t('c.saved'), restore(before));
@@ -1056,12 +1061,13 @@
   function sheetTx() {
     const x = S.txs.find((y) => y.id === ui.sheetData.id);
     if (!x) return [t('catS.title'), ''];
+    if (x.transfer) return [t('catS.title'), NZ.ops.transferHead(x) + NZ.ops.txFoot(x)];
     const cats = x.amount < 0 ? NZ.EXP_CATS : NZ.INC_CATS;
     return [t('catS.title'), '<div class="li"><span class="grow"><b>' + esc(x.merchant) + '</b><span class="small muted block">' + esc(NZ.fmtDate(x.date) + ' · ' + x.raw) + '</span></span><b>' + M(x.amount, { sign: true }) + '</b></div>' +
       '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="setCat" data-v="' + c + '" aria-pressed="' + (x.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
       (x.source !== 'manual' ? '<label class="check"><input type="checkbox" id="tx-always" ' + (ui.sheetData.always === false ? '' : 'checked') + ' data-ch="txAlways"><span>' + esc(t('catS.always', x.merchant)) + '</span></label>' : '') +
       (EXT.txExtras ? EXT.txExtras(x) : '') +
-      '<button type="button" class="btn btn-danger-t" data-a="delTx">' + icon('trash', 18) + esc(t('catS.delTx')) + '</button>'];
+      NZ.ops.txFoot(x)];
   }
 
   // --- Конверт
@@ -1174,11 +1180,12 @@
       if (!tp) return;
       if (tp.action === 'move') return A.envMove({ dataset: { from: tp.from, to: tp.cat, v: tp.amount } });
       if (tp.action.indexOf('numa:') === 0) { go('numa'); ask(tp.action === 'numa:subs' ? t('numa.chips')[4] : t('numa.chips')[1], true); return; }
-      if (tp.action === 'home') return A.tipHide(el);
       go(tp.action);
     },
     pushSettings() { const nb = native(); if (nb && nb.openNotifSettings) nb.openNotifSettings(); },
-    tipHide(el) { const p = NZ.period(today(), S.profile.payday); const before = snapshot(); S.dismissed[el.dataset.v + ':' + p.start] = 1; NZ.save(S); render(); toast(t('tip.hide'), restore(before)); },
+    tipHide(el) { const p = NZ.period(today(), S.profile.payday); const before = snapshot(); S.dismissed[el.dataset.v + ':' + p.start] = 1; NZ.save(S); render(); toast(t('tip.hidden'), restore(before)); },
+    tipsMore() { ui.tipsAll = !ui.tipsAll; render(); },
+    upMore() { ui.upAll = !ui.upAll; render(); },
     openTx(el) { openSheet('tx', { id: el.dataset.v }); },
     setCat(el) {
       const x = S.txs.find((y) => y.id === ui.sheetData.id); if (!x) return;
@@ -1186,6 +1193,8 @@
       const cat = el.dataset.v;
       const always = ui.sheetData.always !== false && x.source !== 'manual';
       x.cat = cat; x.confidence = 1;
+      const rep = always && NZ.repeatOf(S, x);
+      if (rep) rep.cat = cat; // «всегда так» — и для следующих месяцев
       let msg = t('catS.changed');
       if (always) {
         const k = NZ.merchantKey(x.raw);
@@ -1200,7 +1209,7 @@
     back() { goBack(); },
     undo() { const f = ui.toast && ui.toast.undo; ui.toast = null; renderToast(); if (f) f(); },
     openAdd,
-    addType(el) { ui.add.type = el.dataset.v; ui.add.cat = el.dataset.v === 'exp' ? 'groceries' : 'salary'; renderSheet(); },
+    addType(el) { ui.add.type = el.dataset.v; ui.add.cat = el.dataset.v === 'inc' ? 'salary' : 'groceries'; if (el.dataset.v === 'transfer') NZ.ops.fixTransfer(ui.add); renderSheet(); },
     addCat(el) { ui.add.cat = el.dataset.v; renderSheet(); },
     addMethod(el) { ui.add.method = +el.dataset.v; renderSheet(); },
     key(el) {
@@ -1229,8 +1238,7 @@
     clearChat() { const before = snapshot(); S.chat = []; NZ.save(S); render(); toast(t('prof.chatCleared'), restore(before)); },
     loadDemo,
     importCancel() { ui.importing = null; render(); },
-    reviewOps() { ui.opsReview = true; },
-    opsReview() { ui.opsReview = !ui.opsReview; render(); },
+    reviewOps() { ui.ops = { review: true }; },
     rmImport(el) {
       const imp = S.imports.find((i) => i.id === el.dataset.v);
       openSheet('confirm', { title: imp.name, text: t('st.rmConfirm', t('c.ops', imp.count)), yes: t('st.rm'), fn: () => { NZ.removeImport(S, imp.id); if (!S.imports.length) S.demo = false; ui.importResult = null; NZ.save(S); toast(t('st.rmDone')); } });
@@ -1358,7 +1366,6 @@
       if (est) est.textContent = v ? '≈ ' + M(Math.floor((v * 0.85) / 30 / 100) * 100) : '—';
     }
     if (k === 'addWhere') ui.add.merchant = e.target.value;
-    if (k === 'opsq') { ui.opsQuery = e.target.value; const box = document.getElementById('ops-list'); if (box) { const tmp = document.createElement('div'); tmp.innerHTML = viewOps(); box.innerHTML = tmp.querySelector('#ops-list').innerHTML; } }
     if (k === 'delw') { const b = document.getElementById('del-btn'); if (b) b.disabled = e.target.value.trim().toUpperCase() !== t('del.word'); }
     if (k === 'goalCalc') goalCalcHint();
     if (e.target.id === 'g-monthly') e.target.dataset.touched = '1';
@@ -1374,7 +1381,7 @@
       toast(t('prof.updated', M(NZ.safeToday(S, today()).value)), restore(before));
     }
     if (k === 'payday') { const before = snapshot(); S.profile.payday = +e.target.value; NZ.save(S); render(); toast(t('prof.updated', M(NZ.safeToday(S, today()).value)), restore(before)); }
-    if (k === 'addDate') ui.add.date = e.target.value || today();
+    if (k === 'addDate') { const v = e.target.value; ui.add.date = v && v <= today() ? v : today(); if (v > today()) e.target.value = today(); NZ.ops.nextHint(ui.add); }
     if (k === 'txAlways') ui.sheetData.always = e.target.checked;
     if (k === 'hideSums') { ui.hideSums = e.target.checked; render(); }
     if (k === 'goalCalc') goalCalcHint();
@@ -1404,6 +1411,7 @@
     openSheet, closeSheet, renderSheet, toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
     onSessionExpired() { ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
   };
+  Object.assign(NZ.app, { calendarCard, addTabs, keypad });
   if (SERVER() && S.session && S.sync) setTimeout(() => NZ.sync.run(), 300);
   startHist();
   runRepeats();

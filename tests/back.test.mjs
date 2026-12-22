@@ -85,7 +85,7 @@ await a.go('profile'); await a.page.locator('.back-btn').click(); await a.wait()
 ok(await a.route() === 'home', 'кнопка «назад» в шапке');
 await a.page.goto('about:blank'); await a.page.goto(url + '#wallet'); await a.wait();
 await a.page.locator('.back-btn').click(); await a.wait();
-ok(await a.route() === 'profile', 'экран открыт по ссылке: «назад» ведёт к родителю');
+ok(await a.route() === 'home', 'кошелёк открыт по ссылке: «назад» ведёт на «Обзор», где он теперь живёт');
 await a.go('home');
 await a.page.evaluate(() => { NZ.app.openSheet('confirm', { title: 'x', text: 'x', yes: 'x', fn: () => NZ.app.toast('ok') }); NZ.app.A.confirmYes(); });
 await a.go('goals'); await a.back();
