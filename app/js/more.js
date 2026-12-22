@@ -442,7 +442,7 @@
     notif2(el) { const n = S().profile.notif; const k = el.dataset.v; n[k] = !(n[k] !== false && !!(n[k] || k === 'env')); save(); planReminders(true); }
   });
 
-  /* ================= ПРОФИЛЬ: безопасность, почта, семья, экспорт ================= */
+  /* ================= ПРОФИЛЬ: безопасность (остальное — profile.js) ================= */
   EXT.profileCards.push(function () {
     const s = S();
     const on = !!(s.lock && s.lock.hash);
@@ -452,74 +452,6 @@
       (on && bio ? '<div class="row-between"><span>' + esc(t('pin.bioToggle')) + '</span>' + sw(s.lock.bio, 'bioToggle', t('pin.bioToggle')) + '</div>' : '') +
       (on ? '<button type="button" class="link" data-a="pinChange">' + esc(t('pin.change')) + '</button>' : '<p class="small muted">' + esc(t('pin.note')) + '</p>') + '</section>';
   });
-  EXT.profileCards.push(function () {
-    if (!serverOn()) return '';
-    const a = S().account;
-    if (a.email === undefined && !ui().meLoading) {
-      ui().meLoading = true;
-      NZ.api.call('/me').then((r) => { a.email = r.user.email || null; NZ.save(S()); app().render(); }).catch(() => {}).finally(() => { ui().meLoading = false; });
-    }
-    const editing = ui().emailEdit || !a.email;
-    const isLoginEmail = a.login.indexOf('@') > 0;
-    return '<section class="card stack-10" aria-labelledby="rec-h"><h2 id="rec-h" class="cap small muted">' + esc(t('rec.section')) + '</h2>' +
-      (a.email && !ui().emailEdit ? '<p class="small">' + esc(t('rec.has', a.email.replace(/^(.).*(@.*)$/, '$1•••$2'))) + '</p>' + (isLoginEmail ? '' : '<button type="button" class="link" data-a="emailEdit">' + esc(t('rec.change')) + '</button>') : '') +
-      (editing && !(isLoginEmail && a.email) ? '<form class="stack-10" data-form="email"><label class="field"><span>' + esc(t('rec.label')) + '</span><input id="rec-email" type="email" inputmode="email" autocomplete="email" value="' + esc(a.email || '') + '" placeholder="name@mail.kz" aria-invalid="' + !!ui().emailErr + '">' + (ui().emailErr ? '<span class="err">' + esc(ui().emailErr) + '</span>' : '<span class="hint">' + esc(t('rec.hint')) + '</span>') + '</label><button class="btn btn-sm btn-primary" type="submit">' + esc(t('c.save')) + '</button></form>' : '') + '</section>';
-  });
-  EXT.actions.emailEdit = () => { ui().emailEdit = true; app().render(); };
-  EXT.forms.email = async function () {
-    const v = document.getElementById('rec-email').value.trim();
-    try {
-      const r = await NZ.api.call('/me/email', { method: 'PUT', body: { email: v } });
-      S().account.email = r.user.email; ui().emailEdit = false; ui().emailErr = ''; save(); app().toast(t('rec.saved'));
-    } catch (e) { ui().emailErr = e.code === 'validation' ? t('rec.errEmail') : e.code === 'offline' ? t('auth.errOffline') : t('auth.errServer'); app().render(); }
-  };
-  EXT.profileCards.push(function () {
-    const s = S();
-    const f = s.family && s.family.family;
-    return '<section class="card stack-10"><h2 class="cap small muted">' + esc(t('prof.more')) + '</h2>' +
-      '<a class="li li-link" href="#wallet"><span class="grow">' + esc(t('wal.title')) + '</span>' + icon('chev', 16) + '</a>' +
-      (NZ.api && NZ.api.enabled() ? '<a class="li li-link" href="#family"><span class="grow">' + esc(t('fam.title')) + (f ? ' · ' + esc(f.name) : '') + '</span>' + icon('chev', 16) + '</a>' : '') +
-      '<button type="button" class="li li-link" data-a="exportCsv"><span class="grow">' + esc(t('exp.btn')) + '</span>' + icon('upload', 16) + '</button></section>';
-  });
-
-  /* ================= ВОССТАНОВЛЕНИЕ ПАРОЛЯ ПО ПОЧТЕ ================= */
-  EXT.sheets.forgotServer = function () {
-    const d = ui().sheetData;
-    if (!d.step) d.step = 1;
-    const err = d.err ? '<p class="err-box" role="alert">' + esc(d.err) + '</p>' : '';
-    if (d.step === 1) return [t('rec.title'), '<form class="stack-14" data-form="forgot1"><p class="muted">' + esc(t('rec.s1')) + '</p><label class="field"><span>' + esc(t('auth.login')) + '</span><input id="fg-login" data-autofocus autocomplete="username" value="' + esc(d.login || ui().authLogin || '') + '" placeholder="' + esc(t('auth.loginPh')) + '"></label>' + err + '<button class="btn btn-primary btn-lg" type="submit" ' + (d.busy ? 'disabled' : '') + '>' + esc(t('rec.send')) + '</button><p class="small muted">' + esc(t('rec.noEmail')) + '</p></form>'];
-    return [t('rec.title'), '<form class="stack-14" data-form="forgot2"><p class="muted">' + esc(t('rec.s2')) + '</p><label class="field"><span>' + esc(t('rec.code')) + '</span><input id="fg-code" data-autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label><label class="field"><span>' + esc(t('rec.newPw')) + '</span><input id="fg-pw" type="password" autocomplete="new-password"><span class="hint">' + esc(t('auth.pwHint')) + '</span></label>' + err + '<button class="btn btn-primary btn-lg" type="submit" ' + (d.busy ? 'disabled' : '') + '>' + esc(t('rec.reset')) + '</button><button type="button" class="link" data-a="forgotBack">' + esc(t('rec.again')) + '</button></form>'];
-  };
-  EXT.actions.forgotBack = () => { const d = ui().sheetData; d.step = 1; d.err = ''; app().renderSheet(); };
-  EXT.forms.forgot1 = async function () {
-    const d = ui().sheetData;
-    d.login = document.getElementById('fg-login').value.trim();
-    d.busy = true; d.err = ''; app().renderSheet();
-    try {
-      await NZ.api.pub('/auth/forgot', { method: 'POST', body: { login: d.login, lang: NZ.lang } });
-      d.step = 2;
-    } catch (e) { d.err = e.code === 'validation' ? t('auth.errLogin') : e.code === 'offline' ? t('auth.errOffline') : e.code === 'rate_limited' ? t('auth.errRate') : t('auth.errServer'); }
-    d.busy = false; app().renderSheet();
-  };
-  EXT.forms.forgot2 = async function () {
-    const d = ui().sheetData;
-    const code = document.getElementById('fg-code').value.replace(/\D/g, '');
-    const pw = document.getElementById('fg-pw').value;
-    if (pw.length < 8 || !/[a-zа-яәғқңөұүһі]/i.test(pw) || !/\d/.test(pw)) { d.err = t('auth.errPw'); app().renderSheet(); return; }
-    d.busy = true; d.err = ''; app().renderSheet();
-    try {
-      const r = await NZ.api.pub('/auth/reset', { method: 'POST', body: { login: d.login, code, password: pw } });
-      const user = NZ.api.adopt(r);
-      ui().sheet = null; app().renderSheet();
-      await app().serverAuthDone('in', user);
-      app().toast(t('rec.done'));
-      return;
-    } catch (e) {
-      d.err = e.code === 'bad_code' ? t('rec.badCode', e.data.attemptsLeft == null ? '' : e.data.attemptsLeft) : e.code === 'code_expired' ? t('rec.expired') : e.code === 'validation' ? t('auth.errPw') : e.code === 'offline' ? t('auth.errOffline') : t('auth.errServer');
-    }
-    d.busy = false; app().renderSheet();
-  };
-
   /* ================= СЕМЕЙНЫЙ БЮДЖЕТ ================= */
   const FAM_DAYS = 120;
   let famSent = null; let famTimer = null; let famBusy = false;
@@ -567,7 +499,7 @@
   function viewFamily() {
     const s = S();
     const head = '<header class="page-head"><h1 class="h2">' + esc(t('fam.title')) + '</h1></header>';
-    if (!serverOn()) return head + '<section class="card empty"><p class="muted">' + esc(t('fam.needServer')) + '</p></section>';
+    if (!serverOn()) return head; // без сервера сюда не попасть (app.js)
     if (!s.family || !s.family.family) {
       if (!ui().famChecked) { ui().famChecked = true; famLoad(false); }
       return head + '<section class="card stack-14"><h2 class="h3">' + esc(t('fam.introT')) + '</h2><p class="muted">' + esc(t('fam.introS')) + '</p>' +
@@ -579,13 +511,13 @@
     const lim = f.family.limit;
     const pct = lim ? Math.min(100, Math.round((st.total / lim) * 100)) : 0;
     const name = (id) => { const m = f.members.find((x) => x.id === id); return m ? m.name : '—'; };
-    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li"><span class="dot" style="background:' + famCat(r).color + '"></span><span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
+    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li">' + NZ.catIcon(famCat(r).id, 18) + '<span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
     return head +
       '<section class="card card-ink stack-6"><span class="small">' + esc(f.family.name + ' · ' + NZ.monthName(NZ.ym(NZ.today()))) + '</span><b class="h1">' + M(st.total) + '</b>' +
       (lim ? '<div class="bar bar-light"><i style="width:' + pct + '%"></i></div><span class="small">' + esc(st.total > lim ? t('fam.over', M(st.total - lim)) : t('fam.left', M(lim - st.total), M(lim))) + '</span>' : '<span class="small">' + esc(t('fam.noLimit')) + '</span>') + '</section>' +
       '<section class="card stack-10"><div class="row-between"><h2 class="h3">' + esc(t('fam.members')) + '</h2><button type="button" class="btn btn-sm" data-a="famInvite">' + esc(t('fam.invite')) + '</button></div>' +
       (ui().famCode ? '<p class="note">' + esc(t('fam.codeIs', ui().famCode)) + '</p>' : '') +
-      '<ul class="list">' + f.members.map((m) => '<li class="li"><span class="ava ava-sm" aria-hidden="true">' + esc(m.name[0].toUpperCase()) + '</span><span class="grow"><b>' + esc(m.name) + (m.me ? ' (' + esc(t('fam.me')) + ')' : '') + '</b><span class="small muted block">' + esc(m.owner ? t('fam.owner') : t('fam.member')) + '</span></span><b>' + M(st.by[m.id] || 0) + '</b>' + (f.family.isOwner && !m.me ? '<button type="button" class="icon-btn icon-btn-sm" data-a="famKick" data-v="' + m.id + '" aria-label="' + esc(t('fam.kick', m.name)) + '">' + icon('close', 16) + '</button>' : '') + '</li>').join('') + '</ul></section>' +
+      '<ul class="list">' + f.members.map((m) => '<li class="li">' + NZ.avatarHtml('', m) + '<span class="grow"><b>' + esc(m.name) + (m.me ? ' (' + esc(t('fam.me')) + ')' : '') + '</b><span class="small muted block">' + esc(m.owner ? t('fam.owner') : t('fam.member')) + '</span></span><b>' + M(st.by[m.id] || 0) + '</b>' + (f.family.isOwner && !m.me ? '<button type="button" class="icon-btn icon-btn-sm" data-a="famKick" data-v="' + m.id + '" aria-label="' + esc(t('fam.kick', m.name)) + '">' + icon('close', 16) + '</button>' : '') + '</li>').join('') + '</ul></section>' +
       (f.family.isOwner ? '<section class="card stack-10"><form class="stack-10" data-form="famLimit"><label class="field"><span>' + esc(t('fam.limitL')) + '</span><input id="fam-limit" inputmode="numeric" value="' + esc(lim ? grp(lim) : '') + '"></label><button class="btn btn-sm" type="submit">' + esc(t('c.save')) + '</button></form></section>' : '') +
       '<section class="card stack-10"><h2 class="h3">' + esc(t('fam.ops')) + '</h2><p class="small muted">' + esc(t('fam.how')) + '</p>' + (recent ? '<ul class="list">' + recent + '</ul>' : '<p class="muted small">' + esc(t('fam.none')) + '</p>') + '</section>' +
       '<button type="button" class="btn btn-danger-t" data-a="famLeave">' + esc(t('fam.leave')) + '</button>';
@@ -643,6 +575,7 @@
     NZ.api.pub('/rates').then((r) => { NZ.setRates(Object.assign(r, {})); NZ.rates.fetchedAt = Date.now(); try { localStorage.setItem('nummaza.rates', JSON.stringify(NZ.rates)); } catch (e) { /* нет */ } if (ui().route === 'wallet') app().render(); }).catch(() => {});
   }
   NZ.moreStart = function () {
+    NZ.refreshMe(0); // имя и фото могли сменить на другом устройстве
     refreshRates();
     planReminders(true);
     updateWidget();

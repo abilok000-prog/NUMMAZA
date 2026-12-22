@@ -229,7 +229,7 @@
   };
 
   Object.assign(EXT.actions, {
-    txEdit() { app().openSheet('txEdit', { id: ui().sheetData.id }); },
+    txEdit() { app().openSheet('txEdit', { id: ui().sheetData.id, back: { sheet: 'tx', data: ui().sheetData } }); },
     addRep() { ui().add.rep = !ui().add.rep; app().renderSheet(); document.querySelector('[data-a="addRep"]').focus(); },
     repOpen(el) { app().openSheet('rep', { id: el.dataset.v }); },
     repStop(el) { change(t('rep.stopped'), (s) => { s.repeats = s.repeats.filter((r) => r.id !== el.dataset.v); }); }

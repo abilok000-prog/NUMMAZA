@@ -66,7 +66,7 @@ await a.page.locator('.sheet-head [data-a="closeSheet"]').click();
 await a.back();
 ok(await a.route() === 'profile', 'после закрытия крестиком «назад» сразу ведёт на прошлый экран');
 await a.page.evaluate(() => { NZ.app.A.news(); NZ.app.closeSheet(); });
-await a.page.locator('a.li-link[href="#wallet"]').click();
+await a.page.locator('.tabbar a[href="#envelopes"]').click(); // из профиля ссылки на кошелёк больше нет
 await a.back();
 ok(await a.route() === 'profile' && await a.sheet() === 0, 'переход после листа не оставил лишнего шага');
 await a.back();
@@ -85,7 +85,7 @@ await a.go('profile'); await a.page.locator('.back-btn').click(); await a.wait()
 ok(await a.route() === 'home', 'кнопка «назад» в шапке');
 await a.page.goto('about:blank'); await a.page.goto(url + '#wallet'); await a.wait();
 await a.page.locator('.back-btn').click(); await a.wait();
-ok(await a.route() === 'home', 'кошелёк открыт по ссылке: «назад» ведёт на «Обзор», где он теперь живёт');
+ok(await a.route() === 'home', 'экран открыт по ссылке: «назад» ведёт к родителю (кошелёк — на «Обзоре»)');
 await a.go('home');
 await a.page.evaluate(() => { NZ.app.openSheet('confirm', { title: 'x', text: 'x', yes: 'x', fn: () => NZ.app.toast('ok') }); NZ.app.A.confirmYes(); });
 await a.go('goals'); await a.back();

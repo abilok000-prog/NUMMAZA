@@ -15,7 +15,7 @@
   if (NZ.syncResetBase) NZ.syncResetBase(S);
   const ui = {
     route: 'home', sheet: null, sheetData: null, toast: null, showFormula: false, calYm: null, selDay: null,
-    envFilter: 'all', authMode: null, pwShow: false, authErr: {}, importing: null, importResult: null, importErr: null,
+    authMode: null, pwShow: false, authErr: {}, importing: null, importResult: null, importErr: null,
     thinking: false, recapIdx: 0, hideSums: true, add: null, ops: null, onbErr: null, returnFocus: null
   };
 
@@ -74,7 +74,9 @@
   const TABS = [['home', 'house'], ['envelopes', 'env'], ['numa', 'chat'], ['goals', 'flag'], ['ops', 'list']];
   const PARENT = { statements: 'ops', wallet: 'home', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
   const parentOf = (r) => PARENT[r] || 'home';
-  const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? h : 'home'; };
+  // Семья живёт только на сервере: без него (или с локальным аккаунтом) этого экрана нет
+  const allowed = (r) => (r === 'family' && (!SERVER() || (S.account && !S.account.server)) ? 'home' : r);
+  const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? allowed(h) : 'home'; };
   const readRoute = () => { ui.route = hashRoute(); };
 
   /* История. В каждой записи браузера лежит {i — номер, r — экран, sheet — запись открытого листа,
@@ -92,7 +94,7 @@
   function startHist() {
     readRoute();
     const st = history.state;
-    if (st && st.nz && st.r === ui.route) cur = st; else setHist('replaceState', Object.assign({}, cur, { r: ui.route }));
+    if (st && st.nz && st.r === ui.route) cur = st; else setHist('replaceState', Object.assign({}, cur, { r: ui.route }), location.hash === '#family' && ui.route === 'home' ? '#home' : '');
     try { history.scrollRestoration = 'manual'; } catch (e) { /* старый браузер */ }
   }
   function enter(r, back) {
@@ -103,6 +105,7 @@
     window.scrollTo(0, back ? scrolls[cur.k] || 0 : 0);
   }
   function go(r) {
+    r = allowed(r);
     if (r === ui.route) { render(); return; }
     scrolls[cur.k] = window.scrollY;
     // Запись закрытого листа занимаем новым экраном — лишнего шага в истории нет
@@ -225,9 +228,9 @@
 
   function shell() {
     const tab = ui.route === 'statements' ? 'ops' : ui.route; // выписки живут внутри «Операций»
-    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + '<span class="ava ava-sm" aria-hidden="true">' + esc((S.account.name || '?')[0].toUpperCase()) + '</span><span>' + esc(t('nav.profile')) + '</span></a></nav>';
+    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + NZ.avatarHtml('sm') + '<span>' + esc(t('nav.profile')) + '</span></a></nav>';
     const fab = ['home', 'envelopes', 'ops', 'wallet', 'family'].includes(ui.route) ? '<button type="button" class="fab" data-a="openAdd" aria-label="' + esc(t('nav.add')) + '">' + icon('plus', 26) + '</button>' : '';
-    const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, profile: viewProfile };
+    const views = { home: viewHome, numa: viewNuma, statements: viewStatements };
     let html = (views[ui.route] || EXT.views[ui.route])();
     // Вложенным экранам ставим «назад» в шапку здесь, одинаково для всех
     if (['statements', 'wallet', 'family', 'profile'].includes(ui.route)) html = html.replace('<header class="page-head">', '<header class="page-head"><button type="button" class="icon-btn back-btn" data-a="back" aria-label="' + esc(t('c.back')) + '">' + icon('back', 22) + '</button>');
@@ -299,7 +302,7 @@
       S.profile.lang = keep.lang; S.profile.theme = keep.theme;
     }
     if (!S.profile.lang) S.profile.lang = NZ.lang;
-    S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null };
+    S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null, emailVerified: !!user.emailVerified, avatar: user.avatar || null };
     S.session = true;
     S.sync = S.sync && sameUser ? S.sync : { cursor: 0, outbox: [], lastAt: 0, error: null, clock: 0 };
     if (samePerson) S.family = null; // семья была в старой базе
@@ -419,7 +422,7 @@
     const s = NZ.safeToday(S, td);
     const name = S.account.name;
     const parts = [];
-    parts.push('<header class="page-head"><div><p class="muted">' + esc(t('home.hello', name)) + '</p><h1 class="h2">' + esc(NZ.fmtDate(td, true)) + '</h1></div><a class="ava-link" href="#profile" aria-label="' + esc(t('nav.profile')) + '">' + (NZ.app.avatarHtml ? NZ.app.avatarHtml(44) : '<span class="ava" aria-hidden="true">' + esc((name || '?')[0].toUpperCase()) + '</span>') + '</a></header>');
+    parts.push('<header class="page-head"><div><p class="muted">' + esc(t('home.hello', name)) + '</p><h1 class="h2">' + esc(NZ.fmtDate(td, true)) + '</h1></div><a class="ava-link" href="#profile" aria-label="' + esc(t('nav.profile')) + '">' + NZ.avatarHtml() + '</a></header>');
     parts.push(updateBanner() || iosBanner());
     if (S.demo) parts.push('<div class="banner"><span>' + esc(t('home.demo')) + '</span><button type="button" class="link" data-a="rmDemo">' + esc(t('home.demoRm')) + '</button></div>');
     const prevYm = NZ.addMonths(NZ.ym(td), -1);
@@ -543,25 +546,6 @@
   function recentCard() {
     const list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);
     return '<section class="card" aria-labelledby="r-h"><div class="row-between"><h2 id="r-h" class="h3">' + esc(t('home.recentH')) + '</h2><a href="#ops" class="link">' + esc(t('st.allOps')) + '</a></div><ul class="list">' + list.map(txRow).join('') + '</ul></section>';
-  }
-
-  /* ================= КОНВЕРТЫ ================= */
-  function viewEnvelopes() {
-    const td = today();
-    const env = NZ.envelopes(S, td);
-    const inc = S.profile.income || 0;
-    const reserve = NZ.sum(S.goals.filter((g) => g.saved < g.target), (g) => g.monthly || 0);
-    const alloc = NZ.sum(env, (e) => e.limit);
-    const head = '<header class="page-head"><h1 class="h2">' + esc(t('env.title')) + '</h1><button type="button" class="btn btn-sm" data-a="envAdd">' + esc(t('env.addCat')) + '</button></header>';
-    if (!env.length) return head + '<section class="card empty"><h2 class="h3">' + esc(t('env.emptyT')) + '</h2><p class="muted">' + esc(t('env.emptyS')) + '</p><div class="row-gap wrap"><button type="button" class="btn btn-primary" data-a="envSuggest">' + esc(t('env.suggest')) + '</button><button type="button" class="btn" data-a="envAdd">' + esc(t('env.manual')) + '</button></div></section>';
-    const seg = env.map((e) => '<i style="flex:' + e.limit + ';background:' + NZ.cat(e.cat).color + '"></i>').join('') + (reserve ? '<i style="flex:' + reserve + ';background:var(--accent)"></i>' : '');
-    const f = ui.envFilter;
-    const shown = env.filter((e) => f === 'all' || (f === 'over' ? e.state === 'over' : e.state !== 'over'));
-    const tip = NZ.tips(Object.assign({}, S, { dismissed: {} }), td).find((x) => x.kind === 'env');
-    return head + '<section class="card"><div class="row-between"><span class="muted">' + esc(t('env.allocated')) + '</span><span class="muted small">' + esc(inc ? t('env.ofIncome', M(inc)) : '') + '</span></div><b class="h2 block">' + M(alloc + reserve) + '</b><div class="segbar" aria-hidden="true">' + seg + '</div>' + (reserve ? '<span class="small muted">' + esc(t('env.auto', M(reserve))) + '</span>' : '') + '</section>' +
-      '<div class="seg" role="group">' + ['all', 'over', 'ok'].map((k) => '<button type="button" data-a="envFilter" data-v="' + k + '" aria-pressed="' + (f === k) + '">' + esc(t('env.' + k)) + '</button>').join('') + '</div>' +
-      '<ul class="env-list">' + shown.map((e) => '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '"><span class="env-ic" style="background:' + NZ.cat(e.cat).color + '" aria-hidden="true">' + esc(NZ.catName(e.cat)[0]) + '</span><span class="grow"><b>' + esc(NZ.catName(e.cat)) + '</b><span class="small muted">' + esc(t('env.meta', M(e.spent), M(e.limit))) + (e.state === 'almost' ? ' · ' + esc(t('env.almost')) : '') + '</span></span><b class="' + (e.state === 'over' ? 'neg' : 'pos') + '">' + esc(e.state === 'over' ? t('env.overBy', M(-e.left)) : t('env.left', M(e.left))) + '</b><span class="bar ' + (e.state === 'over' ? 'bar-warn' : '') + '"><i style="width:' + Math.min(100, Math.round(e.ratio * 100)) + '%"></i></span></button></li>').join('') + '</ul>' +
-      (tip ? '<section class="card card-ink"><span class="small">' + esc(t('env.suggestH')) + '</span><p>' + esc(t('env.move', M(tip.amount), NZ.catName(tip.from), NZ.catName(tip.cat))) + '</p><button type="button" class="btn btn-light btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '');
   }
 
   /* ================= NUMA ================= */
@@ -880,23 +864,6 @@
   }
 
   /* ================= ЦЕЛИ ================= */
-  function viewGoals() {
-    const td = today();
-    const active = S.goals.filter((g) => g.saved < g.target);
-    const done = S.goals.filter((g) => g.saved >= g.target);
-    const total = NZ.sum(S.goals, (g) => g.saved);
-    const monthly = NZ.sum(active, (g) => g.monthly || 0);
-    const head = '<header class="page-head"><h1 class="h2">' + esc(t('goal.title')) + '</h1><button type="button" class="btn btn-primary btn-sm" data-a="goalNew">' + esc(t('goal.add')) + '</button></header>';
-    if (!S.goals.length) return head + '<section class="card empty"><h2 class="h3">' + esc(t('goal.emptyT')) + '</h2><p class="muted">' + esc(t('goal.emptyS')) + '</p><button type="button" class="btn btn-primary" data-a="goalNew">' + esc(t('goal.newT')) + '</button></section>';
-    return head + '<section class="card card-ink"><span class="small">' + esc(t('goal.total')) + '</span><b class="h1">' + M(total) + '</b>' + (monthly ? '<span class="small">' + esc(t('goal.auto', M(monthly))) + '</span>' : '') + '</section>' +
-      '<div class="goal-grid">' + active.map((g) => {
-        const st = NZ.goalStatus(g, td);
-        const stC = st.status === 'behind' ? 'pill-warn' : 'pill-ok';
-        const extra = st.status === 'behind' ? '<p class="small muted">' + esc(t('goal.twoWays', M(st.needMonthly), t('c.months', Math.max(1, Math.ceil(((g.target - g.saved) / Math.max(1, g.monthly || 1)) - st.monthsLeft))))) + '</p>' : '';
-        return '<article class="card goal"><div class="jar" role="img" aria-label="' + esc(g.name + ': ' + st.pct + '%') + '"><i style="height:' + st.pct + '%"></i></div><div class="grow stack-6"><div class="row-between"><h2 class="h4">' + esc(g.name) + '</h2><span class="pill ' + stC + '">' + esc(t('goal.' + st.status)) + '</span></div><span>' + M(g.saved) + ' / ' + M(g.target) + '</span><span class="small muted">' + esc(t('goal.need', M(st.needMonthly)) + ' · ' + NZ.fmtDate(g.deadline) + ' ' + g.deadline.slice(0, 4)) + '</span>' + extra + '<div class="row-gap"><button type="button" class="btn btn-primary btn-sm" data-a="goalAdd" data-v="' + g.id + '">' + esc(t('goal.contribute')) + '</button><button type="button" class="btn btn-sm" data-a="goalEdit" data-v="' + g.id + '">' + esc(t('c.edit')) + '</button></div></div></article>';
-      }).join('') + '</div>' +
-      (done.length ? '<details class="card"><summary class="h4">' + esc(t('goal.archive')) + ' · ' + done.length + '</summary><ul class="list">' + done.map((g) => '<li class="li"><span class="grow"><b>' + esc(g.name) + '</b></span><b>' + M(g.saved) + '</b></li>').join('') + '</ul></details>' : '');
-  }
   function contribute(g, amount) {
     const before = snapshot();
     const prevPct = Math.floor((g.saved / g.target) * 100);
@@ -911,34 +878,6 @@
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* нет вибрации */ }
   }
 
-  /* ================= ПРОФИЛЬ ================= */
-  function viewProfile() {
-    const a = S.account;
-    const masked = a.login.indexOf('@') > 0 ? a.login.replace(/^(.).*(@.*)$/, '$1•••$2') : a.login.replace(/^(\+7\d)\d{5}(\d{4})$/, '$1•• ••• $2');
-    const sw = (k) => '<button type="button" role="switch" class="switch" aria-checked="' + !!S.profile.notif[k] + '" aria-labelledby="sw-' + k + '" data-a="notif" data-v="' + k + '"><i></i></button>';
-    const rules = Object.keys(S.rules);
-    return '<header class="page-head"><h1 class="h2">' + esc(t('prof.title')) + '</h1></header>' +
-      '<section class="card row-gap"><span class="ava ava-lg" aria-hidden="true">' + esc(a.name[0].toUpperCase()) + '</span><div class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(masked) + '</span></div></section>' +
-      '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.appearance')) + '</h2><div class="field"><span>' + esc(t('c.lang')) + '</span>' + langSwitch().replace('seg-sm', 'seg-full') + '</div><div class="field"><span>' + esc(t('c.theme')) + '</span><div class="seg seg-full" role="group" aria-label="' + esc(t('c.theme')) + '">' + ['light', 'dark', 'system'].map((k) => '<button type="button" data-a="theme" data-v="' + k + '" aria-pressed="' + (S.profile.theme === k) + '">' + esc(t('c.' + k)) + '</button>').join('') + '</div></div></section>' +
-      '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.budget')) + '</h2><label class="field"><span>' + esc(t('prof.income')) + '</span><input id="p-income" inputmode="numeric" data-ch="income" value="' + esc(String(S.profile.income || '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')) + '"></label><label class="field"><span>' + esc(t('prof.payday')) + '</span><select id="p-payday" data-ch="payday">' + Array.from({ length: 28 }, (_, i) => '<option value="' + (i + 1) + '" ' + (S.profile.payday === i + 1 ? 'selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></label></section>' +
-      (SERVER() && S.sync ? syncCard() : '') +
-      (EXT.notifCard ? EXT.notifCard() : '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.notif')) + '</h2><div class="row-between"><span id="sw-pay">' + esc(t('prof.nPay')) + '</span>' + sw('pay') + '</div><div class="row-between"><span id="sw-tips">' + esc(t('prof.nTips')) + '</span>' + sw('tips') + '</div><p class="small muted">' + esc(t('prof.notifNote')) + '</p></section>') +
-      EXT.profileCards.map((f) => f()).join('') +
-      '<section class="card stack-10"><h2 class="cap small muted">' + esc(t('prof.data')) + '</h2><a class="li li-link" href="#ops"><span class="grow">' + esc(t('st.allOps')) + '</span>' + icon('chev', 16) + '</a><a class="li li-link" href="#statements"><span class="grow">' + esc(t('st.hist')) + '</span>' + icon('chev', 16) + '</a>' +
-      '<details><summary class="li li-link">' + esc(t('prof.rules')) + ' · ' + rules.length + '</summary>' + (rules.length ? '<ul class="list">' + rules.map((k) => '<li class="li"><span class="grow">' + esc(k) + ' → ' + esc(NZ.catName(S.rules[k])) + '</span><button type="button" class="icon-btn icon-btn-sm" data-a="ruleDel" data-v="' + esc(k) + '" aria-label="' + esc(t('prof.ruleDel')) + '">' + icon('trash', 16) + '</button></li>').join('') + '</ul>' : '<p class="small muted">' + esc(t('prof.rulesNone')) + '</p>') + '</details>' +
-      '<button type="button" class="li li-link" data-a="clearChat"><span class="grow">' + esc(t('prof.clearChat')) + '</span></button></section>' +
-      '<button type="button" class="btn btn-lg btn-danger-t" data-a="logout">' + esc(t('prof.logout')) + '</button><a class="link center" href="#delete">' + esc(t('prof.delAcc')) + '</a><button type="button" class="link center" data-a="news">' + esc(t('news.link') + ' ' + NZ.VERSION) + '</button><p class="small muted center">' + esc(t('prof.version')) + '</p>';
-  }
-  function syncCard() {
-    const sy = S.sync;
-    const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-    const lines = [];
-    if (navigator.onLine === false) lines.push(t('prof.syncOffline'));
-    else if (sy.error) lines.push(t('prof.syncErr'));
-    lines.push(sy.lastAt ? t('prof.syncOk', hhmm(sy.lastAt)) : t('prof.syncNever'));
-    if (sy.outbox.length) lines.push(t('prof.syncPending', sy.outbox.length));
-    return '<section class="card stack-10" aria-labelledby="sync-h"><h2 id="sync-h" class="cap small muted">' + esc(t('prof.sync')) + '</h2><p class="small" id="sync-status" role="status">' + lines.map(esc).join('<br>') + '</p><button type="button" class="btn btn-sm" data-a="syncNow">' + esc(t('prof.syncNow')) + '</button></section>';
-  }
   function viewDelete() {
     const w = t('del.word');
     return '<div class="solo"><div class="solo-in"><a class="link" href="#profile" data-a="back">' + icon('back', 18) + esc(t('c.back')) + '</a><h1 class="h1">' + esc(t('del.title')) + '</h1><p>' + esc(t('del.text')) + '</p><form class="stack-14" data-form="delete"><label class="field"><span>' + esc(t('del.label', w)) + '</span><input id="del-w" autocomplete="off" data-in="delw"></label><button class="btn btn-lg btn-danger" type="submit" id="del-btn" disabled>' + esc(t('del.btn')) + '</button></form></div></div>';
@@ -975,7 +914,10 @@
   function openSheet(name, data) { ui.returnFocus = document.activeElement; ui.sheet = name; ui.sheetData = data || {}; renderSheet(); }
   function closeSheet() {
     if (ui.sheet === 'add' && ui.add && ui.add.amount) S.draft = Object.assign({}, ui.add, { ts: Date.now() }), NZ.save(S);
-    ui.sheet = null; ui.sheetData = null; renderSheet();
+    // Лист поверх листа (своя категория поверх новой операции): возвращаемся к нижнему, ввод на месте
+    const b = ui.sheetData && ui.sheetData.back;
+    ui.sheet = b ? b.sheet : null; ui.sheetData = b ? b.data : null; renderSheet();
+    if (b) return;
     if (ui.returnFocus && document.body.contains(ui.returnFocus)) ui.returnFocus.focus();
   }
   let sheetBusy = false;
@@ -992,7 +934,7 @@
     // Тот же лист перерисовался (набор суммы): без повторного выезда и без скачка прокрутки
     const y = el.dataset.name === ui.sheet ? el.querySelector('.sheet-body').scrollTop : 0;
     el.className = el.dataset.name ? 'is-open' : '';
-    const views = { add: sheetAdd, tx: sheetTx, env: sheetEnv, envAdd: sheetEnvAdd, goal: sheetGoal, goalAdd: sheetGoalAdd, celebrate: sheetCelebrate, news: sheetNews, ios: sheetIos, forgot: sheetForgot, confirm: sheetConfirm };
+    const views = { add: sheetAdd, tx: sheetTx, news: sheetNews, ios: sheetIos, forgot: sheetForgot, confirm: sheetConfirm };
     const [title, body] = (views[ui.sheet] || EXT.sheets[ui.sheet])();
     el.innerHTML = '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"><div class="sheet-head"><h2 id="sheet-h" class="h3">' + esc(title) + '</h2><button type="button" class="icon-btn" data-a="closeSheet" aria-label="' + esc(t('c.close')) + '">' + icon('close') + '</button></div><div class="sheet-body">' + body + '</div></div>';
     el.dataset.name = ui.sheet;
@@ -1029,7 +971,7 @@
     if (hint.indexOf('<span') !== 0) hint = esc(hint);
     return [t('add.title'), addTabs(a) +
       '<div class="amount"><output aria-live="polite" aria-label="' + esc(t('add.amount')) + '" class="' + (a.type === 'inc' ? 'pos' : '') + '">' + (a.type === 'exp' ? '−' : '+') + M(n) + '</output><span class="small">' + hint + '</span></div>' +
-      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="addCat" data-v="' + c + '" aria-pressed="' + (a.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
+      NZ.catGrid(cats, 'addCat', a.cat, a.type === 'exp' ? 'exp' : 'inc') +
       '<div class="row-gap wrap">' + t('add.methods').map((m, i) => '<button type="button" class="chip-btn" data-a="addMethod" data-v="' + i + '" aria-pressed="' + (a.method === i) + '">' + esc(m) + '</button>').join('') + '</div>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('add.date')) + '</span><input type="date" id="add-date" data-ch="addDate" value="' + a.date + '" max="' + today() + '" min="' + NZ.addDays(today(), -90) + '"></label><label class="field"><span>' + esc(t('add.where')) + '</span><input id="add-where" data-in="addWhere" value="' + esc(a.merchant) + '" placeholder="' + esc(t('add.wherePh')) + '"></label></div>' +
       NZ.ops.repeatToggle(a) +
@@ -1060,53 +1002,16 @@
   // --- Операция: категория / удаление
   function sheetTx() {
     const x = S.txs.find((y) => y.id === ui.sheetData.id);
-    if (!x) return [t('catS.title'), ''];
-    if (x.transfer) return [t('catS.title'), NZ.ops.transferHead(x) + NZ.ops.txFoot(x)];
+    if (!x) return [t('txe.view'), ''];
+    if (x.transfer) return [t('txe.view'), NZ.ops.transferHead(x) + NZ.ops.txFoot(x)];
     const cats = x.amount < 0 ? NZ.EXP_CATS : NZ.INC_CATS;
-    return [t('catS.title'), '<div class="li"><span class="grow"><b>' + esc(x.merchant) + '</b><span class="small muted block">' + esc(NZ.fmtDate(x.date) + ' · ' + x.raw) + '</span></span><b>' + M(x.amount, { sign: true }) + '</b></div>' +
-      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="setCat" data-v="' + c + '" aria-pressed="' + (x.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
+    return [t('txe.view'), '<div class="li"><span class="grow"><b>' + esc(x.merchant) + '</b><span class="small muted block">' + esc(NZ.fmtDate(x.date) + ' · ' + x.raw) + '</span></span><b>' + M(x.amount, { sign: true }) + '</b></div>' +
+      NZ.catGrid(cats, 'setCat', x.cat, x.amount < 0 ? 'exp' : 'inc') +
       (x.source !== 'manual' ? '<label class="check"><input type="checkbox" id="tx-always" ' + (ui.sheetData.always === false ? '' : 'checked') + ' data-ch="txAlways"><span>' + esc(t('catS.always', x.merchant)) + '</span></label>' : '') +
       (EXT.txExtras ? EXT.txExtras(x) : '') +
       NZ.ops.txFoot(x)];
   }
 
-  // --- Конверт
-  function sheetEnv() {
-    const c = ui.sheetData.cat;
-    const td = today();
-    const p = NZ.period(td, S.profile.payday);
-    const ops = NZ.spendIn(S.txs, p.start, NZ.addDays(td, 1)).filter((x) => x.cat === c).sort((a, b) => (a.date < b.date ? 1 : -1));
-    const from = NZ.addMonths(NZ.ym(td), -2) + '-01';
-    const hist = NZ.spendIn(S.txs, from, p.start).filter((x) => x.cat === c);
-    const months = Math.max(1, new Set(hist.map((x) => NZ.ym(x.date))).size);
-    const avg = NZ.sum(hist, (x) => -x.amount) / months;
-    const err = ui.sheetData.err;
-    return [NZ.catName(c), '<form class="stack-14" data-form="env"><label class="field"><span>' + esc(t('env.limitL')) + '</span><input id="env-lim" inputmode="numeric" data-autofocus value="' + esc(String(S.envelopes[c] || '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')) + '" aria-invalid="' + !!err + '">' + (avg ? '<span class="hint">' + esc(t('env.limitHint', M(Math.round(avg / 100) * 100))) + '</span>' : '') + (err ? '<span class="err">' + esc(err) + '</span>' : '') + '</label><button class="btn btn-primary" type="submit">' + esc(t('c.save')) + '</button></form>' +
-      '<h3 class="h4 mt-16">' + esc(t('env.ops')) + '</h3>' + (ops.length ? '<ul class="list">' + ops.slice(0, 20).map(txRow).join('') + '</ul>' : '<p class="muted small">' + esc(t('env.noOps')) + '</p>') +
-      '<button type="button" class="btn btn-danger-t" data-a="envRemove" data-v="' + c + '">' + esc(t('env.remove')) + '</button>'];
-  }
-  function sheetEnvAdd() {
-    const free = NZ.EXP_CATS.filter((c) => S.envelopes[c] == null);
-    return [t('env.addCat'), '<div class="cats" role="group">' + free.map((c) => '<button type="button" class="cat" data-a="envPick" data-v="' + c + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' + (Object.keys(S.envelopes).length ? '' : '<button type="button" class="btn btn-primary" data-a="envSuggest">' + esc(t('env.suggest')) + '</button>')];
-  }
-  function maxLimitFor(cat) {
-    const inc = S.profile.income || 0;
-    if (!inc) return Infinity;
-    const reserve = NZ.sum(S.goals.filter((g) => g.saved < g.target), (g) => g.monthly || 0);
-    const others = NZ.sum(Object.keys(S.envelopes).filter((c) => c !== cat), (c) => S.envelopes[c]);
-    return Math.max(0, inc - reserve - others);
-  }
-
-  // --- Цели
-  function sheetGoal() {
-    const g = ui.sheetData.id ? S.goals.find((x) => x.id === ui.sheetData.id) : null;
-    const e = ui.sheetData.err || {};
-    const dl = g ? g.deadline.slice(0, 7) : NZ.addMonths(NZ.ym(today()), 12);
-    return [g ? t('goal.editT') : t('goal.newT'), '<form class="stack-14" data-form="goal"><label class="field"><span>' + esc(t('goal.name')) + '</span><input id="g-name" data-autofocus value="' + esc(g ? g.name : '') + '" placeholder="' + esc(t('goal.namePh')) + '" aria-invalid="' + !!e.name + '">' + (e.name ? '<span class="err">' + esc(e.name) + '</span>' : '') + '</label>' +
-      '<div class="grid-2"><label class="field"><span>' + esc(t('goal.target')) + '</span><input id="g-target" inputmode="numeric" data-in="goalCalc" value="' + esc(g ? g.target : '') + '" aria-invalid="' + !!e.target + '">' + (e.target ? '<span class="err">' + esc(e.target) + '</span>' : '') + '</label><label class="field"><span>' + esc(t('goal.saved')) + '</span><input id="g-saved" inputmode="numeric" data-in="goalCalc" value="' + esc(g ? g.saved : '0') + '"></label></div>' +
-      '<div class="grid-2"><label class="field"><span>' + esc(t('goal.deadline')) + '</span><input id="g-dl" type="month" data-ch="goalCalc" min="' + NZ.addMonths(NZ.ym(today()), 1) + '" value="' + dl + '"></label><label class="field"><span>' + esc(t('goal.monthly')) + '</span><input id="g-monthly" inputmode="numeric" value="' + esc(g ? g.monthly : '') + '"><span class="hint" id="g-hint"></span></label></div>' +
-      '<button class="btn btn-primary btn-lg" type="submit">' + esc(g ? t('c.save') : t('goal.create')) + '</button>' + (g ? '<button type="button" class="btn btn-danger-t" data-a="goalDel" data-v="' + g.id + '">' + esc(t('goal.del')) + '</button>' : '') + '</form>'];
-  }
   function goalCalcHint() {
     const v = (id) => parseInt((document.getElementById(id) || {}).value ? document.getElementById(id).value.replace(/\D/g, '') : '0', 10) || 0;
     const dl = (document.getElementById('g-dl') || {}).value;
@@ -1117,16 +1022,6 @@
     h.textContent = need ? t('goal.monthlyHint', M(need)) : '';
     const m = document.getElementById('g-monthly');
     if (m && !m.dataset.touched) m.value = need || '';
-  }
-  function sheetGoalAdd() {
-    const g = S.goals.find((x) => x.id === ui.sheetData.id);
-    const st = NZ.goalStatus(g, today());
-    const sugg = [st.needMonthly, 10000, 50000].filter((v, i, a) => v > 0 && a.indexOf(v) === i);
-    return [g.name, '<form class="stack-14" data-form="goalAdd"><label class="field"><span>' + esc(t('goal.amount')) + '</span><input id="ga-amt" inputmode="numeric" data-autofocus value="' + (st.needMonthly || '') + '"></label><div class="row-gap wrap">' + sugg.map((v) => '<button type="button" class="chip-btn" data-a="gaSet" data-v="' + v + '">' + M(v) + '</button>').join('') + '</div><button class="btn btn-primary btn-lg" type="submit">' + esc(t('goal.contribute')) + '</button></form>'];
-  }
-  function sheetCelebrate() {
-    const g = S.goals.find((x) => x.id === ui.sheetData.id);
-    return [t('goal.celebT'), '<div class="celebrate"><div class="jar jar-xl" aria-hidden="true"><i style="height:100%"></i></div><p class="h3 center">' + esc(t('goal.celebS', g.name, M(g.saved))) + '</p><button type="button" class="btn btn-primary btn-lg" data-a="goalNew">' + esc(t('goal.celebNew')) + '</button></div>'];
   }
   // «Что нового»: список изменений текущей версии из i18n (news.v1_2 для версии 1.2)
   function sheetNews() {
@@ -1139,8 +1034,7 @@
     return [t('ios.title'), '<ol class="news">' + (Array.isArray(steps) ? steps : []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol><p class="small muted">' + esc(t('ios.note')) + '</p><button type="button" class="btn btn-primary btn-lg" data-a="closeSheet" data-autofocus>' + esc(t('news.ok')) + '</button>'];
   }
   function sheetForgot() {
-    if (SERVER() && EXT.sheets.forgotServer) return EXT.sheets.forgotServer();
-    if (SERVER()) return [t('auth.forgotTitle'), '<p>' + esc(t('auth.forgotServer')) + '</p>'];
+    if (SERVER()) return EXT.sheets.forgotServer();
     return [t('auth.forgotTitle'), '<p>' + esc(t('auth.forgotText')) + '</p><button type="button" class="btn btn-danger" data-a="resetAll">' + esc(t('auth.forgotReset')) + '</button>'];
   }
   function sheetConfirm() {
@@ -1220,7 +1114,6 @@
       if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) { /* нет вибрации */ }
     },
     addSave,
-    envFilter(el) { ui.envFilter = el.dataset.v; render(); },
     envOpen(el) { openSheet('env', { cat: el.dataset.v }); },
     envAdd() { openSheet('envAdd'); },
     envPick(el) { S.envelopes[el.dataset.v] = 0; NZ.save(S); ui.sheet = null; render(); openSheet('env', { cat: el.dataset.v }); },
@@ -1249,14 +1142,13 @@
     goalNew() { ui.sheet = null; openSheet('goal', {}); goalCalcHint(); },
     goalEdit(el) { openSheet('goal', { id: el.dataset.v }); },
     goalAdd(el) { openSheet('goalAdd', { id: el.dataset.v }); },
-    gaSet(el) { document.getElementById('ga-amt').value = el.dataset.v; },
+    gaSet(el) { document.getElementById('ga-amt').value = el.dataset.v.replace(/\B(?=(\d{3})+(?!\d))/g, ' '); },
     goalDel(el) {
       const g = S.goals.find((x) => x.id === el.dataset.v);
       const doDel = () => { const before = snapshot(); S.goals = S.goals.filter((x) => x.id !== g.id); NZ.save(S); render(); toast(t('goal.delDone'), restore(before)); };
       if (g.saved > 0) openSheet('confirm', { title: g.name, text: t('goal.delConfirm', M(g.saved)), yes: t('goal.del'), fn: doDel });
       else { ui.sheet = null; doDel(); }
     },
-    notif(el) { S.profile.notif[el.dataset.v] = !S.profile.notif[el.dataset.v]; commit(); },
     ruleDel(el) { const before = snapshot(); delete S.rules[el.dataset.v]; NZ.save(S); render(); toast(t('catS.changed'), restore(before)); },
     async logout(el) {
       if (!SERVER() || !S.account || !S.account.server) { S.session = false; ui.authMode = 'in'; commit(); return; }
@@ -1326,13 +1218,6 @@
       }
       NZ.wipe(); S = NZ.defaultState(); ui.authMode = 'up'; ui.authErr = {}; location.hash = ''; ui.route = 'home'; render(); toast(t('del.done')); return;
     }
-    if (k === 'env') {
-      const c = ui.sheetData.cat;
-      const v = parseInt(document.getElementById('env-lim').value.replace(/\D/g, ''), 10) || 0;
-      const max = maxLimitFor(c);
-      if (v > max) { ui.sheetData.err = t('env.maxErr', M(max)); renderSheet(); document.getElementById('env-lim').focus(); return; }
-      const before = snapshot(); S.envelopes[c] = v; ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); return;
-    }
     if (k === 'goal') {
       const num = (id) => parseInt((document.getElementById(id).value || '').replace(/\D/g, ''), 10) || 0;
       const name = document.getElementById('g-name').value.trim();
@@ -1341,7 +1226,7 @@
       const err = {};
       if (!name) err.name = t('goal.errName');
       if (!target) err.target = t('goal.errTarget');
-      if (Object.keys(err).length) { ui.sheetData.err = err; renderSheet(); return; }
+      if (Object.keys(err).length) { ui.sheetData.err = err; ui.sheetData.v = { name, target, saved, monthly, dl }; renderSheet(); return; }
       const before = snapshot();
       const deadline = dl + '-' + String(Math.min(28, +today().slice(8))).padStart(2, '0');
       let g = ui.sheetData.id ? S.goals.find((x) => x.id === ui.sheetData.id) : null;
@@ -1408,7 +1293,7 @@
   NZ.app = {
     get state() { return S; }, set state(v) { S = v; }, render, ui, A, pullShared,
     // помощники для money.js / more.js
-    openSheet, closeSheet, renderSheet, toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
+    openSheet, closeSheet, renderSheet, langSwitch, avatarHtml: (size, who) => NZ.avatarHtml(size, who), toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
     onSessionExpired() { ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
   };
   Object.assign(NZ.app, { calendarCard, addTabs, keypad });

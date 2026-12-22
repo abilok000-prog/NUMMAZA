@@ -16,24 +16,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const APP_DIR = process.env.APP_DIR || path.resolve(here, '..', 'app');
 const BUILD_SH = path.resolve(here, '..', 'android', 'build.sh');
 
-// Фото участников в ответах /api/family: дописываем avatar к members, не меняя сам маршрут семьи
-function familyAvatars(db) {
-  return (req, res, next) => {
-    const json = res.json.bind(res);
-    res.json = (body) => {
-      if (!body?.members?.length) return json(body);
-      db.query('SELECT id, avatar FROM users WHERE id = ANY($1::uuid[])', [body.members.map((m) => m.id)])
-        .then(({ rows }) => {
-          const by = new Map(rows.map((r) => [r.id, r.avatar]));
-          json({ ...body, members: body.members.map((m) => ({ ...m, avatar: by.get(m.id) || null })) });
-        })
-        .catch((e) => { console.error('avatars', e.message); json(body); });
-      return res;
-    };
-    next();
-  };
-}
-
 /**
  * @param {*} db  — из openDb()
  * @param {{ allowedOrigins?: string[], allowFileOrigin?: boolean, serveApp?: boolean, authLimit?: number,
@@ -82,7 +64,6 @@ export function createApp(db, opts = {}) {
   app.use('/api', syncRouter(db));
   app.use('/api', ratesRouter(opts.ratesSource));
   app.use('/api', pushRouter(db, opts.pushSender || null));
-  app.use('/api/family', familyAvatars(db));
   app.use('/api', familyRouter(db));
   app.use('/api', numaRouter(db, opts.ai || {}));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));

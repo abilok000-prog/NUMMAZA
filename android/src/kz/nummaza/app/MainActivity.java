@@ -115,8 +115,13 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "text/csv", "text/comma-separated-values", "text/plain" });
+                String[] accept = params == null ? null : params.getAcceptTypes();
+                if (accept != null && accept.length > 0 && accept[0] != null && accept[0].startsWith("image/")) {
+                    pick.setType("image/*"); // фото профиля
+                } else {
+                    pick.setType("*/*");
+                    pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "text/csv", "text/comma-separated-values", "text/plain" });
+                }
                 try {
                     startActivityForResult(Intent.createChooser(pick, "NUMMAZA"), PICK_FILE);
                     return true;
