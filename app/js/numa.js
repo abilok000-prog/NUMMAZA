@@ -42,7 +42,10 @@
     // Сначала — вопрос о конкретной категории
     let intent = null;
     let catAsked = null;
-    if (/сколько|қанша|how\s*much|трачу|жұмсаймын|spend\s*on/i.test(q)) {
+    // Своя категория: по её названию или словам магазинов
+    const custom = NZ.EXP_CATS.map((c) => NZ.cat(c)).find((c) => c.custom && c.name.length > 2 && q.toLowerCase().includes(c.name.toLowerCase()));
+    catAsked = custom ? custom.id : NZ.catMatch(q, 'exp');
+    if (!catAsked && /сколько|қанша|how\s*much|трачу|жұмсаймын|spend\s*on/i.test(q)) {
       for (const c of Object.keys(CAT_WORDS)) if (CAT_WORDS[c].test(q)) { catAsked = c; break; }
     }
     if (catAsked && catAsked !== 'subs') intent = 'cat';
@@ -65,7 +68,7 @@
         const envOver = NZ.envelopes(state, today).filter((e) => e.state === 'over').length;
         const free = Math.max(0, s.leftTotal);
         const facts = [];
-        if (top) facts.push({ label: t('ans.fTop'), value: t('cat.' + top) + ' · ' + M(bc[top]) });
+        if (top) facts.push({ label: t('ans.fTop'), value: NZ.catName(top) + ' · ' + M(bc[top]) });
         facts.push({ label: t('ans.fSpent'), value: M(spent) });
         facts.push({ label: t('ans.fPace'), value: M(forecast), warn: forecast < 0 });
         const firstGoal = state.goals.find((g) => g.saved < g.target);
@@ -76,13 +79,13 @@
         const tips = NZ.tips(state, today).filter((x) => x.save > 0);
         const items = [];
         tips.forEach((x) => {
-          if (x.kind === 'cafe' || x.kind === 'cafe2') items.push({ label: t('cat.cafe'), value: '≈ ' + M(x.save) });
-          if (x.kind === 'subs') items.push({ label: t('cat.subs'), value: M(x.save) });
+          if (x.kind === 'cafe' || x.kind === 'cafe2') items.push({ label: NZ.catName('cafe'), value: '≈ ' + M(x.save) });
+          if (x.kind === 'subs') items.push({ label: NZ.catName('subs'), value: M(x.save) });
           if (x.kind === 'weekday') items.push({ label: NZ.t('wdFull')[x.day], value: '≈ ' + M(x.save) });
         });
         // Такси на короткие поездки
         const taxi = cur.filter((x) => x.cat === 'transport' && -x.amount < 2000);
-        if (taxi.length >= 5) items.push({ label: t('cat.transport'), value: '≈ ' + M(Math.round(NZ.sum(taxi, (x) => -x.amount) * 0.3 / 1000) * 1000) });
+        if (taxi.length >= 5) items.push({ label: NZ.catName('transport'), value: '≈ ' + M(Math.round(NZ.sum(taxi, (x) => -x.amount) * 0.3 / 1000) * 1000) });
         if (!items.length) return { lead: t('ans.overNone'), facts: [], next: '', action: { kind: 'go', to: 'goals', label: t('act.goals') }, basis };
         const total = items.reduce((a, i) => a + (parseInt(String(i.value).replace(/\D/g, ''), 10) || 0), 0);
         return { lead: t('ans.over'), facts: items.slice(0, 3), next: t('ans.overNext', M(total)), action: { kind: 'go', to: 'envelopes', label: t('act.envelopes') }, basis };
@@ -103,7 +106,7 @@
         const facts = topM.map((name) => ({ label: t('ans.catTop'), value: name + ' × ' + m[name] }));
         const env = state.envelopes[c];
         if (env) facts.push({ label: t('env.limitL'), value: M(env) });
-        return { lead: t('ans.cat', t('cat.' + c), M(sum), t('c.ops', list.length)), facts, next: prev ? t('ans.catNext', M(prev)) : '', action: { kind: 'go', to: 'envelopes', label: t('act.envelopes') }, basis };
+        return { lead: t('ans.cat', NZ.catName(c), M(sum), t('c.ops', list.length)), facts, next: prev ? t('ans.catNext', M(prev)) : '', action: { kind: 'go', to: 'envelopes', label: t('act.envelopes') }, basis };
       }
       case 'subs': {
         const rec = NZ.recurring(state.txs, today).filter((r) => r.cat === 'subs');
@@ -138,6 +141,9 @@
     const cur = NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1));
     const prev = NZ.spendIn(state.txs, NZ.addDays(p.start, -p.days), p.start);
     const top = (bc) => Object.keys(bc).sort((a, b) => bc[b] - bc[a]).slice(0, 10).reduce((o, c) => { o[c] = Math.round(bc[c]); return o; }, {});
+    // Свои категории — по имени: id вида c_… ничего не говорит
+    const label = (c) => (NZ.cat(c).custom ? NZ.catName(c).slice(0, 40) : c);
+    const named = (bc) => Object.keys(bc).reduce((o, c) => { const k = label(c); o[k] = (o[k] || 0) + bc[c]; return o; }, {});
     const s = NZ.safeToday(state, today);
     const merch = {};
     cur.forEach((x) => { merch[x.merchant] = (merch[x.merchant] || 0) - x.amount; });
@@ -147,11 +153,11 @@
       income: state.profile.income || 0,
       payday: state.profile.payday,
       spent: Math.round(NZ.sum(cur, (x) => -x.amount)),
-      byCategory: top(NZ.byCat(cur)),
-      prevPeriodByCategory: top(NZ.byCat(prev)),
+      byCategory: top(named(NZ.byCat(cur))),
+      prevPeriodByCategory: top(named(NZ.byCat(prev))),
       topMerchants: top(merch),
       safeToday: Math.round(s.value), leftInPeriod: Math.round(s.leftTotal),
-      envelopes: NZ.envelopes(state, today).slice(0, 8).map((e) => ({ cat: e.cat, limit: e.limit, spent: Math.round(e.spent) })),
+      envelopes: NZ.envelopes(state, today).slice(0, 8).map((e) => ({ cat: label(e.cat), limit: e.limit, spent: Math.round(e.spent) })),
       goals: (state.goals || []).slice(0, 6).map((g) => ({ name: String(g.name).slice(0, 40), target: g.target, saved: g.saved, date: g.date || null })),
       subscriptions: NZ.recurring(state.txs, today).filter((r) => r.cat === 'subs').slice(0, 8).map((r) => ({ name: String(r.merchant).slice(0, 40), perMonth: Math.round(r.perMonth) }))
     };

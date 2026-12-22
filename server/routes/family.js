@@ -30,9 +30,11 @@ async function snapshot(db, userId) {
   };
 }
 
+// catName — имя своей категории участника (id c_… знает только он)
 function validRec(x) {
   return x && typeof x.id === 'string' && x.id.length <= 100 && ISO.test(x.date) && Number.isFinite(x.amount) && Math.abs(x.amount) < 1e12 &&
-    typeof x.cat === 'string' && x.cat.length <= 40 && (x.merchant == null || (typeof x.merchant === 'string' && x.merchant.length <= 120));
+    typeof x.cat === 'string' && x.cat.length <= 40 && (x.merchant == null || (typeof x.merchant === 'string' && x.merchant.length <= 120)) &&
+    (x.catName == null || (typeof x.catName === 'string' && x.catName.length <= 40));
 }
 
 export function familyRouter(db) {
@@ -126,7 +128,7 @@ export function familyRouter(db) {
       ids.push(x.id);
       await db.query(`INSERT INTO family_records(family_id, user_id, rec_id, date, data) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT (family_id, user_id, rec_id) DO UPDATE SET date=EXCLUDED.date, data=EXCLUDED.data`,
-        [f.id, req.userId, x.id, x.date, { date: x.date, amount: Math.round(x.amount), cat: x.cat, merchant: x.merchant || '' }]);
+        [f.id, req.userId, x.id, x.date, { date: x.date, amount: Math.round(x.amount), cat: x.cat, merchant: x.merchant || '', ...(x.catName ? { catName: x.catName } : {}) }]);
     }
     await db.query('DELETE FROM family_records WHERE family_id=$1 AND user_id=$2 AND NOT (rec_id = ANY($3::text[]))', [f.id, req.userId, ids]);
     res.json(await snapshot(db, req.userId));
