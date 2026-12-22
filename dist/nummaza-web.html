@@ -409,6 +409,25 @@ select { appearance: auto; }
 .bar-light { background: rgba(255,255,255,.2); }
 .bar-light i { background: #fff; }
 
+/* Numa: голосовой ввод и пометка ответа Gemini */
+.mic-btn.listening { background: var(--accent); color: var(--on-accent); animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(11, 110, 100, .45); } 50% { box-shadow: 0 0 0 8px rgba(11, 110, 100, 0); } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.listening { animation: none; } }
+.ai-tag { display: block; margin-bottom: 4px; }
+
+/* Круглая диаграмма трат */
+.donut { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 28px; margin-top: 16px; }
+.donut-c { position: relative; flex: none; width: 176px; height: 176px; }
+.donut-c svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.donut-c circle { fill: none; stroke-width: 13; }
+.donut-t { stroke: var(--track); }
+.donut-v { position: absolute; inset: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.donut-v b { font-size: 22px; font-weight: 800; white-space: nowrap; }
+.donut-v b.is-long { font-size: 17px; }
+.donut-l { flex: 1 1 220px; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.donut-l li { display: flex; align-items: center; gap: 10px; }
+.donut-l b { white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -475,7 +494,7 @@ NZ.API_URL = '';
   const NZ = (window.NZ = window.NZ || {});
 
   // Версия приложения. При выпуске новой версии добавьте в i18n.js запись news.vX_Y (для 1.3 — news.v1_3) — экран «Что нового» покажется один раз.
-  NZ.VERSION = '1.3';
+  NZ.VERSION = '1.5';
 
   // Точки расширения: новые экраны, листы и действия регистрируются из money.js / more.js,
   // app.js их подхватывает (маршруты, кнопки data-a, формы data-form, карточки на «Обзоре» и в «Профиле»).
@@ -610,6 +629,17 @@ NZ.API_URL = '';
     const m = {};
     txs.forEach((t) => { m[t.cat] = (m[t.cat] || 0) - t.amount; });
     return m;
+  };
+
+  // Доли трат по категориям за дни from…to включительно: до 5 крупных, остальное — «rest»
+  NZ.breakdown = function (state, from, to) {
+    const list = NZ.spendIn(state.txs, from, NZ.addDays(to, 1));
+    const bc = NZ.byCat(list);
+    const all = Object.keys(bc).map((c) => ({ cat: c, sum: bc[c] })).sort((a, b) => b.sum - a.sum);
+    const segs = all.length > 6 ? all.slice(0, 5) : all;
+    const rest = all.slice(segs.length);
+    if (rest.length) segs.push({ cat: 'rest', sum: NZ.sum(rest, (x) => x.sum), n: rest.length });
+    return { total: NZ.sum(list, (x) => -x.amount), count: list.length, segs };
   };
 
   /* ---------- Регулярные платежи ---------- */
@@ -1059,7 +1089,11 @@ NZ.API_URL = '';
   const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 
   const ru = {
-    prof: { more: 'Ещё', version: 'NUMMAZA 1.3 · данные хранятся на устройстве' },
+    prof: { more: 'Ещё', version: 'NUMMAZA 1.5 · данные хранятся на устройстве' },
+    donut: { title: 'На что ушли деньги', today: 'Сегодня', week: '7 дней', period: 'Период', empty: 'Трат пока нет', spentToday: 'Потрачено сегодня', fresh: 'Новое из банка', open: 'Откройте NUMMAZA' },
+    push: { lite: 'Эта сборка приложения не видит уведомления Kaspi, поэтому оплаты сами не добавляются. Поставьте сборку с автоимпортом поверх этой: данные сохранятся.', getFull: 'Скачать сборку с Kaspi', restricted: 'Если переключатель серый: Настройки → Приложения → NUMMAZA → ⋮ → «Разрешить ограниченные настройки», затем включите доступ снова.', missed: (n) => 'Не удалось разобрать: ' + n },
+    auth: { errMoved: 'Не вышло войти. Если пароль верный, аккаунт остался в старой базе: откройте «Регистрация» и создайте его с тем же логином. Траты на этом телефоне сохранятся.' },
+    numa: { aiFail: 'ИИ сейчас недоступен, это расчёт приложения', aiLimit: 'Лимит вопросов к ИИ на сегодня закончился, это расчёт приложения', ai: (by) => 'Ответ ИИ · ' + by, mic: 'Спросить голосом', listening: 'Слушаю…', micDenied: 'Нет доступа к микрофону — разрешите его в настройках', micNone: 'Не расслышала, попробуйте ещё раз' },
     wal: { title: 'Кошелёк', net: 'Мои деньги за вычетом долгов', netSub: (a, d) => 'На счетах ' + a + ' · рассрочки и кредиты ' + d, emptyHome: 'Счета, наличные, валюта и рассрочки Kaspi Red, 0-0-12 в одном месте. Платежи по рассрочкам вычитаются из «Сегодня можно».', open: 'Открыть', onAccounts: 'На счетах' },
     acc: {
       title: 'Счета', add: 'Добавить', new: 'Новый счёт', empty: 'Добавьте карту, наличные или депозит — увидите, сколько у вас денег всего, в том числе в долларах и рублях.',
@@ -1119,7 +1153,10 @@ NZ.API_URL = '';
       leave: 'Выйти из семьи', leaveText: 'Ваши общие траты удалятся из семейного бюджета, личные данные останутся.', leaveYes: 'Выйти', month: 'Общие траты за месяц',
       mark: (n) => 'Семейная трата (' + n + ')', badCode: 'Код не подошёл или устарел', full: 'В семье уже 8 человек', already: 'Вы уже в семье', created: 'Семья создана — пригласите близких', joined: 'Вы в семье!'
     },
-    news: { v1_3: [
+    news: { v1_5: ['Круглая диаграмма: на что ушли деньги сегодня, за 7 дней и за период.','Android: новый виджет с диаграммой. Покупки из Kaspi появляются на нём, даже если приложение закрыто.','Numa: на вопросы, которые вы пишете или говорите, отвечает Gemini.','Если сервер переехал на новую базу, траты на телефоне сохраняются.'], v1_4: [
+      'Numa стала умнее: на вопросы, которые она раньше не понимала, отвечает ИИ (Groq или Gemini). Нужен вход в аккаунт; отправляется только краткая сводка — суммы по категориям и цели, без отдельных операций.',
+      'Голосовой ввод: нажмите микрофон в чате и спросите по-русски, по-казахски или по-английски.'
+    ], v1_3: [
       'Рассрочки и кредиты: Kaspi Red, 0-0-12 и другие. NUMMAZA помнит график, напоминает о платеже и заранее учитывает его в «Сегодня можно».',
       'Кошелёк: карты, наличные и депозиты, в том числе в долларах, евро и рублях по курсу Нацбанка.',
       'Вход по PIN-коду и отпечатку пальца или Face ID.',
@@ -1131,7 +1168,11 @@ NZ.API_URL = '';
   };
 
   const kk = {
-    prof: { more: 'Тағы', version: 'NUMMAZA 1.3 · деректер құрылғыда сақталады' },
+    prof: { more: 'Тағы', version: 'NUMMAZA 1.5 · деректер құрылғыда сақталады' },
+    donut: { title: 'Ақша неге кетті', today: 'Бүгін', week: '7 күн', period: 'Кезең', empty: 'Әзірге шығын жоқ', spentToday: 'Бүгін жұмсалды', fresh: 'Банктен жаңа', open: 'NUMMAZA-ны ашыңыз' },
+    push: { lite: 'Қосымшаның бұл нұсқасы Kaspi хабарламаларын көрмейді, сондықтан төлемдер өзі қосылмайды. Автоимпорты бар нұсқаны осының үстіне орнатыңыз: деректер сақталады.', getFull: 'Kaspi бар нұсқаны жүктеу', restricted: 'Ауыстырғыш сұр болса: Баптаулар → Қосымшалар → NUMMAZA → ⋮ → «Шектеулі баптауларға рұқсат беру», содан кейін рұқсатты қайта қосыңыз.', missed: (n) => 'Танылмаған хабарлама: ' + n },
+    auth: { errMoved: 'Кіру мүмкін болмады. Құпиясөз дұрыс болса, аккаунт ескі базада қалған: «Тіркелу» бөлімін ашып, сол логинмен қайта тіркеліңіз. Осы телефондағы шығындар сақталады.' },
+    numa: { aiFail: 'ЖИ қазір қолжетімсіз, бұл — қосымшаның есебі', aiLimit: 'ЖИ-ге бүгінгі сұрақ лимиті бітті, бұл — қосымшаның есебі', ai: (by) => 'ЖИ жауабы · ' + by, mic: 'Дауыспен сұрау', listening: 'Тыңдап тұрмын…', micDenied: 'Микрофонға рұқсат жоқ — баптауларда рұқсат етіңіз', micNone: 'Естімей қалдым, қайталап көріңіз' },
     wal: { title: 'Әмиян', net: 'Қарыздарды шегергендегі ақшам', netSub: (a, d) => 'Шоттарда ' + a + ' · бөліп төлеу мен несие ' + d, emptyHome: 'Шоттар, қолма-қол ақша, валюта және Kaspi Red, 0-0-12 бөліп төлеулері бір жерде. Бөліп төлеу төлемдері «Бүгін жұмсауға болады» сомасынан шегеріледі.', open: 'Ашу', onAccounts: 'Шоттарда' },
     acc: {
       title: 'Шоттар', add: 'Қосу', new: 'Жаңа шот', empty: 'Картаны, қолма-қол ақшаны немесе депозитті қосыңыз — барлық ақшаңыз, оның ішінде доллар мен рубльдегісі көрінеді.',
@@ -1191,7 +1232,10 @@ NZ.API_URL = '';
       leave: 'Отбасынан шығу', leaveText: 'Ортақ шығындарыңыз отбасылық бюджеттен жойылады, жеке деректер қалады.', leaveYes: 'Шығу', month: 'Айдағы ортақ шығындар',
       mark: (n) => 'Отбасылық шығын (' + n + ')', badCode: 'Код жарамсыз немесе мерзімі өткен', full: 'Отбасында 8 адам бар', already: 'Сіз отбасындасыз', created: 'Отбасы құрылды — жақындарыңызды шақырыңыз', joined: 'Сіз отбасындасыз!'
     },
-    news: { v1_3: [
+    news: { v1_5: ['Дөңгелек диаграмма: ақша бүгін, 7 күнде және кезеңде неге кеткені.','Android: диаграммасы бар жаңа виджет. Kaspi төлемдері қосымша жабық тұрса да көрінеді.','Numa: жазған не айтқан сұрағыңызға Gemini жауап береді.','Сервер жаңа базаға көшсе де, телефондағы шығындар сақталады.'], v1_4: [
+      'Numa ақылдырақ болды: бұрын түсінбеген сұрақтарға ЖИ (Groq немесе Gemini) жауап береді. Аккаунтқа кіру керек; тек қысқа шолу жіберіледі — санаттар бойынша сомалар мен мақсаттар, жеке операцияларсыз.',
+      'Дауыспен енгізу: чаттағы микрофонды басып, орысша, қазақша немесе ағылшынша сұраңыз.'
+    ], v1_3: [
       'Бөліп төлеу мен несиелер: Kaspi Red, 0-0-12 және басқалар. NUMMAZA кестені есте сақтайды, төлемді еске салады және оны «Бүгін жұмсауға болады» сомасында алдын ала ескереді.',
       'Әмиян: карталар, қолма-қол ақша және депозиттер, оның ішінде Ұлттық банк бағамы бойынша доллар, еуро және рубльмен.',
       'PIN-кодпен және саусақ ізімен немесе Face ID арқылы кіру.',
@@ -1203,7 +1247,11 @@ NZ.API_URL = '';
   };
 
   const en = {
-    prof: { more: 'More', version: 'NUMMAZA 1.3 · data stays on your device' },
+    prof: { more: 'More', version: 'NUMMAZA 1.5 · data stays on your device' },
+    donut: { title: 'Where the money went', today: 'Today', week: '7 days', period: 'Period', empty: 'No expenses yet', spentToday: 'Spent today', fresh: 'New from bank', open: 'Open NUMMAZA' },
+    push: { lite: 'This build can’t see Kaspi notifications, so payments aren’t added automatically. Install the auto-import build over this one: your data stays.', getFull: 'Get the Kaspi build', restricted: 'If the switch is greyed out: Settings → Apps → NUMMAZA → ⋮ → “Allow restricted settings”, then turn access on again.', missed: (n) => 'Couldn’t read: ' + n },
+    auth: { errMoved: 'Couldn’t sign in. If the password is right, your account is still in the old database: open “Sign up” and create it with the same login. Expenses on this phone will be kept.' },
+    numa: { aiFail: 'AI is unavailable right now; this is the app’s own calculation', aiLimit: 'Today’s AI question limit is used up; this is the app’s own calculation', ai: (by) => 'AI answer · ' + by, mic: 'Ask by voice', listening: 'Listening…', micDenied: 'No microphone access — allow it in settings', micNone: 'I didn’t catch that, please try again' },
     wal: { title: 'Wallet', net: 'My money minus debts', netSub: (a, d) => 'Accounts ' + a + ' · installments and loans ' + d, emptyHome: 'Accounts, cash, foreign currency and Kaspi Red / 0-0-12 installments in one place. Installment payments are set aside from “Safe to spend”.', open: 'Open', onAccounts: 'In accounts' },
     acc: {
       title: 'Accounts', add: 'Add', new: 'New account', empty: 'Add a card, cash or a deposit to see how much money you have in total, including dollars and rubles.',
@@ -1263,7 +1311,10 @@ NZ.API_URL = '';
       leave: 'Leave family', leaveText: 'Your shared expenses will be removed from the family budget; personal data stays.', leaveYes: 'Leave', month: 'Shared spending this month',
       mark: (n) => 'Family expense (' + n + ')', badCode: 'The code is wrong or expired', full: 'The family already has 8 members', already: 'You are already in a family', created: 'Family created — invite your loved ones', joined: 'You joined the family!'
     },
-    news: { v1_3: [
+    news: { v1_5: ['Donut chart: where the money went today, over 7 days and this period.','Android: a new widget with the chart. Kaspi payments show up on it even while the app is closed.','Numa: questions you type or say are answered by Gemini.','If the server moves to a new database, expenses on your phone are kept.'], v1_4: [
+      'Numa got smarter: AI (Groq or Gemini) answers the questions she didn’t understand before. Requires signing in; only a short summary is sent — totals by category and goals, no individual transactions.',
+      'Voice input: tap the microphone in the chat and ask in Russian, Kazakh or English.'
+    ], v1_3: [
       'Installments and loans: Kaspi Red, 0-0-12 and more. NUMMAZA keeps the schedule, reminds you before a payment and sets it aside in “Safe to spend”.',
       'Wallet: cards, cash and deposits, including dollars, euros and rubles at the National Bank rate.',
       'Unlock with a PIN code and fingerprint or Face ID.',
@@ -1612,7 +1663,7 @@ NZ.API_URL = '';
   const PUSH_AMT = new RegExp('([+\\-\\u2212]?)' + SP + '*((?:\\d{1,3}(?:' + SP + '\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)' + SP + '*(?:₸|KZT|тг\\.?|тенге|теңге)', 'i');
   const PUSH_BALANCE = new RegExp('(доступно|остаток|баланс|қолжетімді|қалдық|available|balance)[:\\s]*[\\d\\s\\u00a0\\u202f.,]+' + SP + '*(₸|KZT|тг\\.?)?', 'gi');
   const PUSH_SKIP = /одноразов|код\s*(подтвержд|для|:)|растау\s*коды|verification\s*code|\botp\b|отклонен|отклонён|не\s*прош|недостаточно|қабылданбады|declined|insufficient/i;
-  const PUSH_IN = /зачисл|поступ|получен|пополнен|вам\s*перев|сізге|түсті|кіріс|толықтыр|received|credited|incoming|top-?up/i;
+  const PUSH_IN = /возврат|қайтар|refund|зачисл|поступ|получен|пополнен|вам\s*перев|сізге|түсті|кіріс|толықтыр|received|credited|incoming|top-?up/i;
   const PUSH_OP = new RegExp('(' + OPS.map((o) => o[0].replace(/\s+/g, '\\s+')).join('|') + ')', 'i');
   const BANK_PKG = [[/kaspi/, 'Kaspi'], [/halyk/, 'Halyk'], [/freedom|ffin/, 'Freedom'], [/jusan/, 'Jusan'], [/bcc/, 'BCC'], [/forte/, 'Forte'], [/homecredit/, 'Home Credit'], [/eubank/, 'Евразийский'], [/altyn/, 'Altyn'], [/otbasy/, 'Otbasy'], [/bereke/, 'Bereke']];
   NZ.pushBank = (pkg) => { const p = String(pkg || '').toLowerCase(); const f = BANK_PKG.find((b) => b[0].test(p)); return f ? f[1] : 'Bank'; };
@@ -1628,7 +1679,8 @@ NZ.API_URL = '';
     if (!amt) return null;
     const om = PUSH_OP.exec(body);
     let op = om ? opKind(om[1]) : 'misc';
-    const income = m[1] === '+' || PUSH_IN.test(body);
+    // «Покупка … зачислено 25 бонусов» — всё равно трата; «Возврат покупки» — доход
+    const income = m[1] === '+' || (PUSH_IN.test(body) && !(op === 'buy' && !/возврат|қайтар|refund/i.test(body)));
     if (income && op === 'misc') op = 'topup';
     // Описание: текст после суммы до точки; если там пусто — текст перед суммой без слова операции
     const clean = (s) => s.replace(/(kaspi\s*gold|карт[аеуы]?\s*\*+\s*\d+|\*\d{4})/gi, ' ').replace(/^[\s.,:;—–-]+|[\s.,:;—–-]+$/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -1638,6 +1690,12 @@ NZ.API_URL = '';
     tx.pushTime = n.time;
     tx.bank = NZ.pushBank(n.pkg);
     return tx;
+  };
+
+  // Банк прислал сумму, но операцию разобрать не удалось (коды подтверждения и отказы сюда не попадают)
+  NZ.pushUnknown = function (n) {
+    const full = String((n && n.title) || '') + '. ' + String((n && n.text) || '');
+    return /\d/.test(full) && !PUSH_SKIP.test(full) && !/\b\d{4,6}\b(?!\s*(₸|KZT|тг|тенге|теңге))/i.test(full) && !NZ.parsePush(n, {});
   };
 
   // Новые операции из уведомлений без повторов: то же уведомление может прийти дважды (обновление),
@@ -1813,8 +1871,37 @@ NZ.API_URL = '';
       case 'income':
         return { lead: t('ans.income', M(state.profile.income || 0), state.profile.payday), facts: [], next: t('ans.incomeNext'), action: { kind: 'go', to: 'profile', label: t('act.profile') }, basis: null };
       default:
-        return { lead: t('numa.fallback'), facts: [], next: '', action: null, basis: null };
+        return { lead: t('numa.fallback'), facts: [], next: '', action: null, basis: null, unknown: true };
     }
+  };
+
+  // Краткая сводка для Numa на Gemini: только суммы и названия, без отдельных операций и номеров счетов
+  NZ.numaContext = function (state, today) {
+    const p = NZ.period(today, state.profile.payday);
+    const cur = NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1));
+    const prev = NZ.spendIn(state.txs, NZ.addDays(p.start, -p.days), p.start);
+    const top = (bc) => Object.keys(bc).sort((a, b) => bc[b] - bc[a]).slice(0, 10).reduce((o, c) => { o[c] = Math.round(bc[c]); return o; }, {});
+    const s = NZ.safeToday(state, today);
+    const merch = {};
+    cur.forEach((x) => { merch[x.merchant] = (merch[x.merchant] || 0) - x.amount; });
+    const ctx = {
+      today,
+      period: { from: p.start, days: p.days, daysLeft: s.daysLeft },
+      income: state.profile.income || 0,
+      payday: state.profile.payday,
+      spent: Math.round(NZ.sum(cur, (x) => -x.amount)),
+      byCategory: top(NZ.byCat(cur)),
+      prevPeriodByCategory: top(NZ.byCat(prev)),
+      topMerchants: top(merch),
+      safeToday: Math.round(s.value), leftInPeriod: Math.round(s.leftTotal),
+      envelopes: NZ.envelopes(state, today).slice(0, 8).map((e) => ({ cat: e.cat, limit: e.limit, spent: Math.round(e.spent) })),
+      goals: (state.goals || []).slice(0, 6).map((g) => ({ name: String(g.name).slice(0, 40), target: g.target, saved: g.saved, date: g.date || null })),
+      subscriptions: NZ.recurring(state.txs, today).filter((r) => r.cat === 'subs').slice(0, 8).map((r) => ({ name: String(r.merchant).slice(0, 40), perMonth: Math.round(r.perMonth) }))
+    };
+    if (NZ.loansSummary) { const l = NZ.loansSummary(state, today); ctx.installments = { count: l.count, monthly: l.monthly, left: l.leftSum }; }
+    // Не больше 4 КБ (ограничение сервера): при переполнении убираем менее важное
+    for (const k of ['prevPeriodByCategory', 'topMerchants', 'subscriptions', 'envelopes']) { if (JSON.stringify(ctx).length <= 3900) break; delete ctx[k]; }
+    return ctx;
   };
 })();
 
@@ -1886,7 +1973,7 @@ NZ.API_URL = '';
     hasSession: () => !!(auth && auth.refreshToken),
     user: () => (auth ? auth.user : null),
     async register(name, login, password) {
-      const r = await raw('/auth/register', { method: 'POST', body: { name, login, password } });
+      const r = await raw('/auth/register', { method: 'POST', body: { name, login, password, v: 2 } });
       store(r);
       return r.user;
     },
@@ -1905,6 +1992,8 @@ NZ.API_URL = '';
       store(null);
     },
     sync(body) { return authed('/sync', { method: 'POST', body }); },
+    // Numa на Gemini: вопрос + краткая сводка → { lead, facts[], next }
+    numa(q, lang, ctx) { return authed('/numa', { method: 'POST', body: { q, lang, ctx } }); },
     // Остальные запросы (семья, почта, уведомления, курсы): call — с токеном, pub — без
     call(path, opts) { return authed(path, opts); },
     pub(path, opts) { return raw(path, opts); },
@@ -2467,7 +2556,17 @@ NZ.API_URL = '';
     const s = S();
     if (!s.account || !s.profile.onboarded) return;
     const st = NZ.safeToday(s, NZ.today());
-    try { nat().setWidget(JSON.stringify({ label: t('home.safe'), value: M(st.value), sub: s.profile.income ? t('home.daysLeft', t('c.days', st.daysLeft), M(Math.max(0, st.leftTotal))) : '' })); } catch (e) { /* старый APK */ }
+    const td = NZ.today();
+    const b = NZ.breakdown(s, td, td);
+    // Числа нужны виджету, чтобы самому вычесть новую покупку из Kaspi и перейти на новый день, пока приложение закрыто
+    try {
+      nat().setWidget(JSON.stringify({
+        label: t('home.safe'), value: M(st.value), sub: s.profile.income ? t('home.daysLeft', t('c.days', st.daysLeft), M(Math.max(0, st.leftTotal))) : '',
+        day: td, safe: Math.round(st.raw), spent: Math.round(b.total), spentLabel: t('donut.spentToday'), fresh: t('donut.fresh'), empty: t('donut.empty'), open: t('donut.open'),
+        next: st.daysLeft > 1 ? Math.max(0, Math.floor(st.leftTotal / (st.daysLeft - 1) / 10) * 10) : -1, nextDay: NZ.addDays(td, 1),
+        segs: b.segs.map((g) => ({ c: g.cat === 'rest' ? '#8A939E' : NZ.CATS[g.cat].color, v: Math.round(g.sum), n: g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat) }))
+      }));
+    } catch (e) { /* старый APK */ }
   }
   let envBefore = null;
   EXT.onSaved.push(function (s) {
@@ -2732,6 +2831,7 @@ NZ.API_URL = '';
     home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z',
     env: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 7l9 6 9-6',
     numa: 'M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z',
+    mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7',
     goal: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z',
     upload: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4',
     plus: 'M12 5v14M5 12h14',
@@ -2911,6 +3011,7 @@ NZ.API_URL = '';
       const f = (err.data && err.data.fields) || {};
       if (c === 'validation') ui.authErr = { name: f.name ? t('auth.errName') : undefined, login: f.login ? t('auth.errLogin') : undefined, pw: f.password ? t('auth.errPw') : undefined };
       else if (c === 'login_taken') ui.authErr = { form: t('auth.errTaken') };
+      else if (c === 'bad_credentials' && S.account && S.account.server && S.account.login === login && S.txs.length) ui.authErr = { form: t('auth.errMoved') };
       else if (c === 'bad_credentials') ui.authErr = { form: err.data.attemptsLeft ? t('auth.errWrong', err.data.attemptsLeft) : t('auth.errBad') };
       else if (c === 'locked') ui.authErr = { form: t('auth.errLocked', err.data.minutes || 15) };
       else if (c === 'offline') ui.authErr = { form: t('auth.errOffline') };
@@ -2925,7 +3026,9 @@ NZ.API_URL = '';
   // Конец входа через сервер: состояние устройства, синхронизация, переход на «Обзор»
   async function serverAuthDone(mode, user) {
     const sameUser = !!(S.account && S.account.server && S.account.userId === user.id);
-    const reset = mode === 'in' ? !sameUser : !!(S.account && S.account.server && !sameUser);
+    // Тот же логин, но новый id: база сервера заменена, аккаунт создан заново. Человек тот же — данные телефона сохраняем.
+    const samePerson = !sameUser && !!(S.account && S.account.server && S.account.login === user.login);
+    const reset = samePerson ? false : mode === 'in' ? !sameUser : !!(S.account && S.account.server && !sameUser);
     if (reset) {
       const keep = { lang: S.profile.lang || NZ.lang, theme: S.profile.theme };
       S = NZ.defaultState();
@@ -2935,7 +3038,8 @@ NZ.API_URL = '';
     S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null };
     S.session = true;
     S.sync = S.sync && sameUser ? S.sync : { cursor: 0, outbox: [], lastAt: 0, error: null, clock: 0 };
-    if (mode === 'up') NZ.syncEnqueueAll(S); // профиль и всё введённое до регистрации — на сервер
+    if (samePerson) S.family = null; // семья была в старой базе
+    if (mode === 'up' || samePerson) NZ.syncEnqueueAll(S); // профиль и всё введённое до регистрации — на сервер
     else NZ.syncResetBase(S);
     NZ.save(S);
     ui.authErr = {}; ui.authName = ''; ui.authLogin = ''; ui.authBusy = false;
@@ -3074,6 +3178,7 @@ NZ.API_URL = '';
     }
 
     const grid = [];
+    if (!noData) grid.push(donutCard());
     if (!noData) grid.push(analysisCard());
     if (!noData) grid.push(calendarCard(s));
     if (S.profile.notif.pay) grid.push('<section class="card" aria-labelledby="up-h"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (s.upcomingList.length ? '<ul class="list">' + s.upcomingList.map((u) => '<li class="li"><span class="dot" style="background:' + NZ.CATS[u.cat].color + '"></span><span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date)) + ' · ' + esc(t('cat.' + u.cat)) + '</span></span><b>' + M(-u.amount) + '</b></li>').join('') + '</ul>' : '<p class="muted">' + esc(t('home.upNone')) + '</p>') + '</section>');
@@ -3086,6 +3191,31 @@ NZ.API_URL = '';
     return parts.join('');
   }
   const frow = (a, b) => '<div><dt>' + esc(a) + '</dt><dd>' + esc(b) + '</dd></div>';
+
+  // Круглая диаграмма: на что ушли деньги сегодня / за 7 дней / за период
+  function donutCard() {
+    const td = today();
+    const mode = ui.donut || 'today';
+    const from = mode === 'today' ? td : mode === 'week' ? NZ.addDays(td, -6) : NZ.period(td, S.profile.payday).start;
+    const b = NZ.breakdown(S, from, td);
+    const R = 42; const L = 2 * Math.PI * R;
+    const gap = b.segs.length > 1 ? 2.5 : 0;
+    let at = 0;
+    const name = (g) => (g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat));
+    const color = (g) => (g.cat === 'rest' ? 'var(--line)' : NZ.CATS[g.cat].color);
+    const arcs = b.segs.map((g) => {
+      const len = (g.sum / b.total) * L;
+      const h = '<circle cx="50" cy="50" r="' + R + '" style="stroke:' + color(g) + '" stroke-dasharray="' + Math.max(0.6, len - gap).toFixed(2) + ' ' + L.toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"></circle>';
+      at += len;
+      return h;
+    }).join('');
+    const sum = M(b.total);
+    return '<section class="card span-2" aria-labelledby="dn-h"><div class="row-between wrap"><h2 id="dn-h" class="h3">' + esc(t('donut.title')) + '</h2><div class="seg seg-sm" role="group" aria-label="' + esc(t('donut.title')) + '">' +
+      ['today', 'week', 'period'].map((k) => '<button type="button" data-a="donut" data-v="' + k + '" aria-pressed="' + (k === mode) + '">' + esc(t('donut.' + k)) + '</button>').join('') + '</div></div>' +
+      '<div class="donut"><div class="donut-c"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="donut-t" cx="50" cy="50" r="' + R + '"></circle>' + arcs + '</svg><div class="donut-v"><b class="' + (sum.length > 9 ? 'is-long' : '') + '">' + sum + '</b><span class="small muted">' + esc(t('c.ops', b.count)) + '</span></div></div>' +
+      (b.segs.length ? '<ul class="donut-l">' + b.segs.map((g) => '<li><span class="dot" style="background:' + color(g) + '"></span><span class="grow">' + esc(name(g)) + '</span><span class="small muted">' + Math.round((g.sum / b.total) * 100) + '%</span><b>' + M(g.sum) + '</b></li>').join('') + '</ul>'
+        : '<p class="muted donut-l">' + esc(t('donut.empty')) + '</p>') + '</div></section>';
+  }
 
   // Анализ периода: линия плана, накопленные траты, прогноз до зарплаты + категории к прошлому периоду
   function analysisCard() {
@@ -3216,25 +3346,76 @@ NZ.API_URL = '';
     return '<div class="chat"><header class="page-head"><div class="row-gap"><span class="numa-ava" aria-hidden="true">' + icon('numa') + '</span><div><h1 class="h3">Numa</h1><span class="small muted">' + esc(t('numa.knows', t('c.ops', S.txs.length))) + '</span></div></div>' + (S.chat.length ? '<button type="button" class="link small" data-a="clearChat">' + esc(t('numa.clear')) + '</button>' : '') + '</header>' +
       '<div class="chat-log" id="chatlog" aria-live="polite">' + msgs.map((m, i) => m.role === 'user' ? '<div class="msg msg-u">' + esc(m.text) + '</div>' : ansHtml(m.ans, i)).join('') + (ui.thinking ? '<div class="msg msg-n thinking">' + esc(t('numa.thinking')) + '</div>' : '') + '</div>' +
       '<div class="chips" role="group" aria-label="' + esc(t('numa.try')) + '">' + t('numa.chips').map((c, i) => '<button type="button" class="chip-btn" data-a="ask" data-v="' + i + '">' + esc(c) + '</button>').join('') + '</div>' +
-      '<form class="chat-form" data-form="chat"><label for="q" class="sr">' + esc(t('numa.ph')) + '</label><input id="q" name="q" autocomplete="off" placeholder="' + esc(t('numa.ph')) + '"><button class="icon-btn icon-btn-primary" type="submit" aria-label="' + esc(t('numa.send')) + '">' + icon('send') + '</button></form></div>';
+      '<form class="chat-form" data-form="chat"><label for="q" class="sr">' + esc(t('numa.ph')) + '</label><input id="q" name="q" autocomplete="off" placeholder="' + esc(ui.listening ? t('numa.listening') : t('numa.ph')) + '">' +
+      (voiceAvailable() ? '<button class="icon-btn mic-btn' + (ui.listening ? ' listening' : '') + '" type="button" data-a="mic" aria-pressed="' + !!ui.listening + '" aria-label="' + esc(ui.listening ? t('numa.listening') : t('numa.mic')) + '">' + icon('mic') + '</button>' : '') +
+      '<button class="icon-btn icon-btn-primary" type="submit" aria-label="' + esc(t('numa.send')) + '">' + icon('send') + '</button></form></div>';
   }
   function ansHtml(a, i) {
     if (!a) return '';
-    return '<div class="msg msg-n"><p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
+    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai', a.ai === true ? 'Gemini' : a.ai)) + '</span>' : '') + (a.note ? '<span class="ai-tag small muted">' + esc(t(a.note === 'limit' ? 'numa.aiLimit' : 'numa.aiFail')) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
       (a.action && !a.done ? '<button type="button" class="btn btn-primary btn-sm" data-a="numaAct" data-v="' + i + '">' + esc(a.action.label) + '</button>' : '') +
       (a.basis ? '<details class="basis"><summary>' + esc(t('numa.basis')) + '</summary><p class="small muted">' + esc(t('numa.basisT', t('c.ops', a.basis.n), NZ.fmtDate(a.basis.from), NZ.fmtDate(a.basis.to))) + '</p></details>' : '') + '</div>';
   }
-  function ask(text) {
+  // Можно ли спросить Numa на Gemini: вход на сервер есть и ключ на сервере задан
+  let aiOn = null;
+  async function aiReady() {
+    if (!SERVER() || !NZ.api.hasSession()) return false;
+    if (aiOn === null) { try { aiOn = !!(await NZ.api.pub('/numa/status')).ai; } catch (e) { return false; } }
+    return aiOn;
+  }
+  // Набранный или продиктованный вопрос отвечает ИИ, кнопки-подсказки — точный расчёт на устройстве (бесплатно и сразу)
+  async function askAi(text, local, quick) {
+    if ((quick && !local.unknown) || !(await aiReady())) return local;
+    try {
+      const r = await NZ.api.numa(text, NZ.lang, NZ.numaContext(S, today()));
+      if (!r || !r.lead) return local;
+      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: local.action || null, basis: null, ai: r.by === 'Gemini' || r.by === 'Groq' ? r.by : 'AI' };
+    } catch (e) {
+      if (e.code === 'ai_off') aiOn = false;
+      return Object.assign({}, local, { note: e.code === 'ai_limit' || e.code === 'ai_quota' || e.code === 'rate_limited' ? 'limit' : 'fail' });
+    }
+  }
+  function ask(text, quick) {
     if (!text.trim()) return;
     S.chat.push({ role: 'user', text });
     ui.thinking = true; commit();
-    setTimeout(() => {
+    const local = NZ.numaAnswer(S, text, today());
+    Promise.all([askAi(text, local, quick), new Promise((ok) => setTimeout(ok, 350))]).then(([ans]) => {
       ui.thinking = false;
-      S.chat.push({ role: 'numa', ans: NZ.numaAnswer(S, text, today()) });
+      S.chat.push({ role: 'numa', ans });
       S.chat = S.chat.slice(-60);
       commit();
       const q = document.getElementById('q'); if (q) q.focus();
-    }, 350);
+    });
+  }
+
+  /* Голосовой ввод: в браузере — Web Speech API, в APK — распознавание Google через мост */
+  const SPEECH_LANG = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-US' };
+  const webSpeech = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const nativeSpeech = () => (window.NummazaNative && typeof window.NummazaNative.speech === 'function' ? window.NummazaNative : null);
+  const voiceAvailable = () => !!(nativeSpeech() || webSpeech());
+  function heard(text) {
+    ui.listening = false;
+    const v = String(text || '').trim();
+    if (!v) { render(); toast(t('numa.micNone')); return; }
+    if (ui.route === 'numa') ask(v); else render();
+  }
+  NZ.onSpeech = function (text) { heard(text); };
+  function listen() {
+    if (ui.listening) return;
+    const lang = SPEECH_LANG[NZ.lang] || 'ru-RU';
+    const n = nativeSpeech();
+    if (n) { ui.listening = true; render(); try { n.speech(lang); } catch (e) { heard(''); } return; }
+    const R = webSpeech();
+    if (!R) return;
+    const rec = new R();
+    rec.lang = lang; rec.interimResults = false; rec.maxAlternatives = 1;
+    let got = '';
+    rec.onresult = (e) => { got = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || ''; };
+    rec.onerror = (e) => { if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) { got = ''; ui.listening = false; render(); toast(t('numa.micDenied')); rec.onend = null; } };
+    rec.onend = () => heard(got);
+    ui.listening = true; render();
+    try { rec.start(); } catch (e) { heard(''); }
   }
 
   /* ================= ВЫПИСКИ ================= */
@@ -3271,8 +3452,17 @@ NZ.API_URL = '';
   // У APK 1.2–1.3 метода bankNotif нет, а функция была.
   const bankNotif = () => { const n = window.NummazaNative; if (!n || typeof n.pullNotifications !== 'function') return false; if (typeof n.bankNotif !== 'function') return true; try { return !!n.bankNotif(); } catch (e) { return false; } };
   const native = () => (bankNotif() ? window.NummazaNative : null);
+  const FULL_APK = 'https://github.com/abilok000-prog/NUMMAZA/releases/latest/download/NUMMAZA-full.apk';
+  // Последние уведомления, в которых не нашлась сумма: видны только на этом телефоне, чтобы поправить разбор
+  const MISSED = 'nummaza.pushMissed';
+  const missed = () => { try { return JSON.parse(localStorage.getItem(MISSED)) || []; } catch (e) { return []; } };
   function pushCard() {
     const nb = native();
+    // Обычный APK не читает уведомления — раньше об этом нигде не говорилось, и казалось, что Kaspi «не считается»
+    if (!nb && window.NummazaNative && typeof window.NummazaNative.bankNotif === 'function') {
+      return '<section class="card" aria-labelledby="push-h"><div class="row-between"><h2 id="push-h" class="h3">' + esc(t('push.title')) + '</h2><span class="pill pill-warn">' + esc(t('push.off')) + '</span></div><p class="small muted">' + esc(t('push.lite')) + '</p>' +
+        '<div class="row-gap wrap"><a class="btn btn-sm btn-primary" href="' + FULL_APK + '" target="_blank" rel="noopener">' + esc(t('push.getFull')) + '</a></div></section>';
+    }
     if (!nb) return '';
     let on = false;
     try { on = !!nb.notifAccess(); } catch (e) { on = false; }
@@ -3280,6 +3470,8 @@ NZ.API_URL = '';
     return '<section class="card" aria-labelledby="push-h"><div class="row-between"><h2 id="push-h" class="h3">' + esc(t('push.title')) + '</h2><span class="pill ' + (on ? 'pill-ok' : 'pill-warn') + '">' + esc(on ? t('push.on') : t('push.off')) + '</span></div>' +
       '<p class="small muted">' + esc(t('push.text')) + '</p>' + (on && n ? '<p class="small">' + esc(t('push.count', t('c.ops', n))) + '</p>' : '') +
       '<div class="row-gap wrap"><button type="button" class="btn btn-sm ' + (on ? '' : 'btn-primary') + '" data-a="pushSettings">' + esc(on ? t('push.manage') : t('push.enable')) + '</button></div>' +
+      (on ? '' : '<p class="small muted">' + esc(t('push.restricted')) + '</p>') +
+      (missed().length ? '<details class="basis"><summary>' + esc(t('push.missed', missed().length)) + '</summary>' + missed().map((x) => '<p class="small muted">' + esc(x) + '</p>').join('') + '</details>' : '') +
       '<p class="small muted">' + esc(t('push.note')) + '</p></section>';
   }
   // Забрать накопленные уведомления и добавить операции. Вызывается при возврате в приложение (MainActivity.onResume),
@@ -3291,6 +3483,8 @@ NZ.API_URL = '';
     try { items = JSON.parse(nb.pullNotifications() || '[]'); } catch (e) { items = []; }
     if (!Array.isArray(items) || !items.length) return 0;
     const parsed = items.map((n) => NZ.parsePush(n, S.rules)).filter(Boolean);
+    const lost = items.filter((n) => NZ.pushUnknown(n)).map((n) => (n.title + '. ' + n.text).slice(0, 200));
+    if (lost.length) { try { localStorage.setItem(MISSED, JSON.stringify(missed().concat(lost).slice(-10))); } catch (e) { /* хранилище недоступно */ } }
     const added = NZ.mergePushes(S.txs, parsed);
     if (!added.length) return 0;
     const before = snapshot();
@@ -3742,7 +3936,7 @@ NZ.API_URL = '';
       const tp = NZ.tips(S, today()).find((x) => x.id === el.dataset.v);
       if (!tp) return;
       if (tp.action === 'move') return A.envMove({ dataset: { from: tp.from, to: tp.cat, v: tp.amount } });
-      if (tp.action.indexOf('numa:') === 0) { go('numa'); ask(tp.action === 'numa:subs' ? t('numa.chips')[4] : t('numa.chips')[1]); return; }
+      if (tp.action.indexOf('numa:') === 0) { go('numa'); ask(tp.action === 'numa:subs' ? t('numa.chips')[4] : t('numa.chips')[1], true); return; }
       if (tp.action === 'home') return A.tipHide(el);
       go(tp.action);
     },
@@ -3786,7 +3980,9 @@ NZ.API_URL = '';
     envSuggest() { const before = snapshot(); S.envelopes = NZ.suggestLimits(S, today()); ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); },
     envRemove(el) { const before = snapshot(); delete S.envelopes[el.dataset.v]; ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); },
     envMove(el) { const before = snapshot(); const v = +el.dataset.v; S.envelopes[el.dataset.from] = Math.max(0, (S.envelopes[el.dataset.from] || 0) - v); S.envelopes[el.dataset.to] = (S.envelopes[el.dataset.to] || 0) + v; NZ.save(S); render(); toast(t('env.moved', M(v)), restore(before)); },
-    ask(el) { ask(t('numa.chips')[+el.dataset.v]); },
+    donut(el) { ui.donut = el.dataset.v; render(); },
+    ask(el) { ask(t('numa.chips')[+el.dataset.v], true); },
+    mic() { listen(); },
     numaAct(el) {
       const m = S.chat[+el.dataset.v]; const a = m && m.ans && m.ans.action; if (!a) return;
       if (a.kind === 'go') return go(a.to);
@@ -3962,6 +4158,8 @@ NZ.API_URL = '';
   render();
   pullPushes(); // уведомления, накопленные пока приложение было закрыто
   pullShared();
+  NZ.onOpenAdd = () => { if (S.account && S.session && S.profile.onboarded && !(EXT.lock && EXT.lock.active())) openAdd(); }; // «+» на виджете
+  try { if (window.NummazaNative && window.NummazaNative.takeOpen && window.NummazaNative.takeOpen() === 'add') NZ.onOpenAdd(); } catch (e) { /* старый APK */ }
   showNewsOnce();
   if (NZ.moreStart) NZ.moreStart(); // курсы, напоминания, виджет, семья (more.js)
   (function startUpdates() {

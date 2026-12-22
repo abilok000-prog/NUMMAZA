@@ -18,6 +18,8 @@ export async function openDb(opts = {}) {
     const pg = (await import('pg')).default;
     const ssl = /sslmode=disable/.test(opts.url) || /@(localhost|127\.0\.0\.1|db)[:/]/.test(opts.url) ? false : { rejectUnauthorized: false };
     const pool = new pg.Pool({ connectionString: opts.url, ssl, max: 10 });
+    // Neon засыпает без запросов и закрывает простаивающие соединения: без обработчика это событие роняет весь сервер
+    pool.on('error', (e) => console.warn('pg: соединение закрыто базой —', e.message));
     db = { query: (text, params) => pool.query(text, params), close: () => pool.end() };
   } else {
     const { PGlite } = await import('@electric-sql/pglite');

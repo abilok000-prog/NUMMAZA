@@ -10,8 +10,8 @@ ROOT=$(pwd)
 T=$ROOT/tools
 B=$ROOT/build
 OUT=${1:-$ROOT/../dist/NUMMAZA.apk}
-VERSION_CODE=${VERSION_CODE:-6}
-VERSION_NAME=${VERSION_NAME:-1.4}
+VERSION_CODE=${VERSION_CODE:-7}
+VERSION_NAME=${VERSION_NAME:-1.5}
 # FLAVOR=lite (по умолчанию) — без чтения уведомлений банков: ставится из браузера без блокировки Play Защиты.
 # FLAVOR=full — с автоимпортом трат из уведомлений банков (NUMMAZA-full.apk; ставится через ADB или с отключённой проверкой).
 FLAVOR=${FLAVOR:-lite}
@@ -63,10 +63,10 @@ echo "2/6 Ресурсы (aapt2 compile + link)"
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --auto-add-overlay
 
 echo "3/6 Java → class (заглушки Android API только для компиляции)"
-javac -nowarn -source 8 -target 8 -d "$B/stubs" $(find "$ROOT/stubs" -name '*.java') 2>&1 | grep -v 'warning: \[options\]' || true
+javac -encoding UTF-8 -nowarn -source 8 -target 8 -d "$B/stubs" $(find "$ROOT/stubs" -name '*.java') 2>&1 | grep -v 'warning: \[options\]' || true
 mkdir -p "$B/gen/kz/nummaza/app"
 printf 'package kz.nummaza.app;\n/** Создаётся android/build.sh. */\nfinal class BuildInfo {\n    static final int VERSION_CODE = %s;\n    static final String VERSION_NAME = "%s";\n    static final boolean BANK_NOTIF = %s;\n}\n' "$VERSION_CODE" "$VERSION_NAME" "$([ "$FLAVOR" = full ] && echo true || echo false)" > "$B/gen/kz/nummaza/app/BuildInfo.java"
-javac -nowarn -source 8 -target 8 -cp "$B/stubs" -d "$B/classes" $(find "$ROOT/src" "$B/gen" -name '*.java') 2>&1 | grep -v 'warning: \[options\]' || true
+javac -encoding UTF-8 -nowarn -source 8 -target 8 -cp "$B/stubs" -d "$B/classes" $(find "$ROOT/src" "$B/gen" -name '*.java') 2>&1 | grep -v 'warning: \[options\]' || true
 test -f "$B/classes/kz/nummaza/app/MainActivity.class"
 
 echo "4/6 class → classes.dex"

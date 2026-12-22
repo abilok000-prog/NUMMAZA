@@ -204,6 +204,7 @@
       const f = (err.data && err.data.fields) || {};
       if (c === 'validation') ui.authErr = { name: f.name ? t('auth.errName') : undefined, login: f.login ? t('auth.errLogin') : undefined, pw: f.password ? t('auth.errPw') : undefined };
       else if (c === 'login_taken') ui.authErr = { form: t('auth.errTaken') };
+      else if (c === 'bad_credentials' && S.account && S.account.server && S.account.login === login && S.txs.length) ui.authErr = { form: t('auth.errMoved') };
       else if (c === 'bad_credentials') ui.authErr = { form: err.data.attemptsLeft ? t('auth.errWrong', err.data.attemptsLeft) : t('auth.errBad') };
       else if (c === 'locked') ui.authErr = { form: t('auth.errLocked', err.data.minutes || 15) };
       else if (c === 'offline') ui.authErr = { form: t('auth.errOffline') };
@@ -218,7 +219,9 @@
   // Конец входа через сервер: состояние устройства, синхронизация, переход на «Обзор»
   async function serverAuthDone(mode, user) {
     const sameUser = !!(S.account && S.account.server && S.account.userId === user.id);
-    const reset = mode === 'in' ? !sameUser : !!(S.account && S.account.server && !sameUser);
+    // Тот же логин, но новый id: база сервера заменена, аккаунт создан заново. Человек тот же — данные телефона сохраняем.
+    const samePerson = !sameUser && !!(S.account && S.account.server && S.account.login === user.login);
+    const reset = samePerson ? false : mode === 'in' ? !sameUser : !!(S.account && S.account.server && !sameUser);
     if (reset) {
       const keep = { lang: S.profile.lang || NZ.lang, theme: S.profile.theme };
       S = NZ.defaultState();
@@ -228,7 +231,8 @@
     S.account = { name: user.name, login: user.login, userId: user.id, server: true, email: user.email || null };
     S.session = true;
     S.sync = S.sync && sameUser ? S.sync : { cursor: 0, outbox: [], lastAt: 0, error: null, clock: 0 };
-    if (mode === 'up') NZ.syncEnqueueAll(S); // профиль и всё введённое до регистрации — на сервер
+    if (samePerson) S.family = null; // семья была в старой базе
+    if (mode === 'up' || samePerson) NZ.syncEnqueueAll(S); // профиль и всё введённое до регистрации — на сервер
     else NZ.syncResetBase(S);
     NZ.save(S);
     ui.authErr = {}; ui.authName = ''; ui.authLogin = ''; ui.authBusy = false;
@@ -367,6 +371,7 @@
     }
 
     const grid = [];
+    if (!noData) grid.push(donutCard());
     if (!noData) grid.push(analysisCard());
     if (!noData) grid.push(calendarCard(s));
     if (S.profile.notif.pay) grid.push('<section class="card" aria-labelledby="up-h"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (s.upcomingList.length ? '<ul class="list">' + s.upcomingList.map((u) => '<li class="li"><span class="dot" style="background:' + NZ.CATS[u.cat].color + '"></span><span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date)) + ' · ' + esc(t('cat.' + u.cat)) + '</span></span><b>' + M(-u.amount) + '</b></li>').join('') + '</ul>' : '<p class="muted">' + esc(t('home.upNone')) + '</p>') + '</section>');
@@ -379,6 +384,31 @@
     return parts.join('');
   }
   const frow = (a, b) => '<div><dt>' + esc(a) + '</dt><dd>' + esc(b) + '</dd></div>';
+
+  // Круглая диаграмма: на что ушли деньги сегодня / за 7 дней / за период
+  function donutCard() {
+    const td = today();
+    const mode = ui.donut || 'today';
+    const from = mode === 'today' ? td : mode === 'week' ? NZ.addDays(td, -6) : NZ.period(td, S.profile.payday).start;
+    const b = NZ.breakdown(S, from, td);
+    const R = 42; const L = 2 * Math.PI * R;
+    const gap = b.segs.length > 1 ? 2.5 : 0;
+    let at = 0;
+    const name = (g) => (g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat));
+    const color = (g) => (g.cat === 'rest' ? 'var(--line)' : NZ.CATS[g.cat].color);
+    const arcs = b.segs.map((g) => {
+      const len = (g.sum / b.total) * L;
+      const h = '<circle cx="50" cy="50" r="' + R + '" style="stroke:' + color(g) + '" stroke-dasharray="' + Math.max(0.6, len - gap).toFixed(2) + ' ' + L.toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"></circle>';
+      at += len;
+      return h;
+    }).join('');
+    const sum = M(b.total);
+    return '<section class="card span-2" aria-labelledby="dn-h"><div class="row-between wrap"><h2 id="dn-h" class="h3">' + esc(t('donut.title')) + '</h2><div class="seg seg-sm" role="group" aria-label="' + esc(t('donut.title')) + '">' +
+      ['today', 'week', 'period'].map((k) => '<button type="button" data-a="donut" data-v="' + k + '" aria-pressed="' + (k === mode) + '">' + esc(t('donut.' + k)) + '</button>').join('') + '</div></div>' +
+      '<div class="donut"><div class="donut-c"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="donut-t" cx="50" cy="50" r="' + R + '"></circle>' + arcs + '</svg><div class="donut-v"><b class="' + (sum.length > 9 ? 'is-long' : '') + '">' + sum + '</b><span class="small muted">' + esc(t('c.ops', b.count)) + '</span></div></div>' +
+      (b.segs.length ? '<ul class="donut-l">' + b.segs.map((g) => '<li><span class="dot" style="background:' + color(g) + '"></span><span class="grow">' + esc(name(g)) + '</span><span class="small muted">' + Math.round((g.sum / b.total) * 100) + '%</span><b>' + M(g.sum) + '</b></li>').join('') + '</ul>'
+        : '<p class="muted donut-l">' + esc(t('donut.empty')) + '</p>') + '</div></section>';
+  }
 
   // Анализ периода: линия плана, накопленные траты, прогноз до зарплаты + категории к прошлому периоду
   function analysisCard() {
@@ -515,7 +545,7 @@
   }
   function ansHtml(a, i) {
     if (!a) return '';
-    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai', a.ai === true ? 'Gemini' : a.ai)) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
+    return '<div class="msg msg-n">' + (a.ai ? '<span class="ai-tag small muted">' + esc(t('numa.ai', a.ai === true ? 'Gemini' : a.ai)) + '</span>' : '') + (a.note ? '<span class="ai-tag small muted">' + esc(t(a.note === 'limit' ? 'numa.aiLimit' : 'numa.aiFail')) + '</span>' : '') + '<p>' + esc(a.lead) + '</p>' + (a.facts && a.facts.length ? '<ul class="facts">' + a.facts.map((f) => '<li><span>' + esc(f.label) + '</span>' + (f.value ? '<b class="' + (f.warn ? 'warn-t' : '') + '">' + esc(f.value) + '</b>' : '') + '</li>').join('') + '</ul>' : '') + (a.next ? '<p class="muted">' + esc(a.next) + '</p>' : '') +
       (a.action && !a.done ? '<button type="button" class="btn btn-primary btn-sm" data-a="numaAct" data-v="' + i + '">' + esc(a.action.label) + '</button>' : '') +
       (a.basis ? '<details class="basis"><summary>' + esc(t('numa.basis')) + '</summary><p class="small muted">' + esc(t('numa.basisT', t('c.ops', a.basis.n), NZ.fmtDate(a.basis.from), NZ.fmtDate(a.basis.to))) + '</p></details>' : '') + '</div>';
   }
@@ -526,23 +556,24 @@
     if (aiOn === null) { try { aiOn = !!(await NZ.api.pub('/numa/status')).ai; } catch (e) { return false; } }
     return aiOn;
   }
-  async function askAi(text, local) {
-    if (!local.unknown || !(await aiReady())) return local;
+  // Набранный или продиктованный вопрос отвечает ИИ, кнопки-подсказки — точный расчёт на устройстве (бесплатно и сразу)
+  async function askAi(text, local, quick) {
+    if ((quick && !local.unknown) || !(await aiReady())) return local;
     try {
       const r = await NZ.api.numa(text, NZ.lang, NZ.numaContext(S, today()));
       if (!r || !r.lead) return local;
-      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: null, basis: null, ai: r.by === 'Gemini' || r.by === 'Groq' ? r.by : 'AI' };
+      return { lead: r.lead, facts: (r.facts || []).map((f) => ({ label: String(f), value: '' })), next: r.next || '', action: local.action || null, basis: null, ai: r.by === 'Gemini' || r.by === 'Groq' ? r.by : 'AI' };
     } catch (e) {
       if (e.code === 'ai_off') aiOn = false;
-      return local;
+      return Object.assign({}, local, { note: e.code === 'ai_limit' || e.code === 'ai_quota' || e.code === 'rate_limited' ? 'limit' : 'fail' });
     }
   }
-  function ask(text) {
+  function ask(text, quick) {
     if (!text.trim()) return;
     S.chat.push({ role: 'user', text });
     ui.thinking = true; commit();
     const local = NZ.numaAnswer(S, text, today());
-    Promise.all([askAi(text, local), new Promise((ok) => setTimeout(ok, 350))]).then(([ans]) => {
+    Promise.all([askAi(text, local, quick), new Promise((ok) => setTimeout(ok, 350))]).then(([ans]) => {
       ui.thinking = false;
       S.chat.push({ role: 'numa', ans });
       S.chat = S.chat.slice(-60);
@@ -614,8 +645,17 @@
   // У APK 1.2–1.3 метода bankNotif нет, а функция была.
   const bankNotif = () => { const n = window.NummazaNative; if (!n || typeof n.pullNotifications !== 'function') return false; if (typeof n.bankNotif !== 'function') return true; try { return !!n.bankNotif(); } catch (e) { return false; } };
   const native = () => (bankNotif() ? window.NummazaNative : null);
+  const FULL_APK = 'https://github.com/abilok000-prog/NUMMAZA/releases/latest/download/NUMMAZA-full.apk';
+  // Последние уведомления, в которых не нашлась сумма: видны только на этом телефоне, чтобы поправить разбор
+  const MISSED = 'nummaza.pushMissed';
+  const missed = () => { try { return JSON.parse(localStorage.getItem(MISSED)) || []; } catch (e) { return []; } };
   function pushCard() {
     const nb = native();
+    // Обычный APK не читает уведомления — раньше об этом нигде не говорилось, и казалось, что Kaspi «не считается»
+    if (!nb && window.NummazaNative && typeof window.NummazaNative.bankNotif === 'function') {
+      return '<section class="card" aria-labelledby="push-h"><div class="row-between"><h2 id="push-h" class="h3">' + esc(t('push.title')) + '</h2><span class="pill pill-warn">' + esc(t('push.off')) + '</span></div><p class="small muted">' + esc(t('push.lite')) + '</p>' +
+        '<div class="row-gap wrap"><a class="btn btn-sm btn-primary" href="' + FULL_APK + '" target="_blank" rel="noopener">' + esc(t('push.getFull')) + '</a></div></section>';
+    }
     if (!nb) return '';
     let on = false;
     try { on = !!nb.notifAccess(); } catch (e) { on = false; }
@@ -623,6 +663,8 @@
     return '<section class="card" aria-labelledby="push-h"><div class="row-between"><h2 id="push-h" class="h3">' + esc(t('push.title')) + '</h2><span class="pill ' + (on ? 'pill-ok' : 'pill-warn') + '">' + esc(on ? t('push.on') : t('push.off')) + '</span></div>' +
       '<p class="small muted">' + esc(t('push.text')) + '</p>' + (on && n ? '<p class="small">' + esc(t('push.count', t('c.ops', n))) + '</p>' : '') +
       '<div class="row-gap wrap"><button type="button" class="btn btn-sm ' + (on ? '' : 'btn-primary') + '" data-a="pushSettings">' + esc(on ? t('push.manage') : t('push.enable')) + '</button></div>' +
+      (on ? '' : '<p class="small muted">' + esc(t('push.restricted')) + '</p>') +
+      (missed().length ? '<details class="basis"><summary>' + esc(t('push.missed', missed().length)) + '</summary>' + missed().map((x) => '<p class="small muted">' + esc(x) + '</p>').join('') + '</details>' : '') +
       '<p class="small muted">' + esc(t('push.note')) + '</p></section>';
   }
   // Забрать накопленные уведомления и добавить операции. Вызывается при возврате в приложение (MainActivity.onResume),
@@ -634,6 +676,8 @@
     try { items = JSON.parse(nb.pullNotifications() || '[]'); } catch (e) { items = []; }
     if (!Array.isArray(items) || !items.length) return 0;
     const parsed = items.map((n) => NZ.parsePush(n, S.rules)).filter(Boolean);
+    const lost = items.filter((n) => NZ.pushUnknown(n)).map((n) => (n.title + '. ' + n.text).slice(0, 200));
+    if (lost.length) { try { localStorage.setItem(MISSED, JSON.stringify(missed().concat(lost).slice(-10))); } catch (e) { /* хранилище недоступно */ } }
     const added = NZ.mergePushes(S.txs, parsed);
     if (!added.length) return 0;
     const before = snapshot();
@@ -1085,7 +1129,7 @@
       const tp = NZ.tips(S, today()).find((x) => x.id === el.dataset.v);
       if (!tp) return;
       if (tp.action === 'move') return A.envMove({ dataset: { from: tp.from, to: tp.cat, v: tp.amount } });
-      if (tp.action.indexOf('numa:') === 0) { go('numa'); ask(tp.action === 'numa:subs' ? t('numa.chips')[4] : t('numa.chips')[1]); return; }
+      if (tp.action.indexOf('numa:') === 0) { go('numa'); ask(tp.action === 'numa:subs' ? t('numa.chips')[4] : t('numa.chips')[1], true); return; }
       if (tp.action === 'home') return A.tipHide(el);
       go(tp.action);
     },
@@ -1129,7 +1173,8 @@
     envSuggest() { const before = snapshot(); S.envelopes = NZ.suggestLimits(S, today()); ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); },
     envRemove(el) { const before = snapshot(); delete S.envelopes[el.dataset.v]; ui.sheet = null; NZ.save(S); render(); toast(t('env.set'), restore(before)); },
     envMove(el) { const before = snapshot(); const v = +el.dataset.v; S.envelopes[el.dataset.from] = Math.max(0, (S.envelopes[el.dataset.from] || 0) - v); S.envelopes[el.dataset.to] = (S.envelopes[el.dataset.to] || 0) + v; NZ.save(S); render(); toast(t('env.moved', M(v)), restore(before)); },
-    ask(el) { ask(t('numa.chips')[+el.dataset.v]); },
+    donut(el) { ui.donut = el.dataset.v; render(); },
+    ask(el) { ask(t('numa.chips')[+el.dataset.v], true); },
     mic() { listen(); },
     numaAct(el) {
       const m = S.chat[+el.dataset.v]; const a = m && m.ans && m.ans.action; if (!a) return;
@@ -1306,6 +1351,8 @@
   render();
   pullPushes(); // уведомления, накопленные пока приложение было закрыто
   pullShared();
+  NZ.onOpenAdd = () => { if (S.account && S.session && S.profile.onboarded && !(EXT.lock && EXT.lock.active())) openAdd(); }; // «+» на виджете
+  try { if (window.NummazaNative && window.NummazaNative.takeOpen && window.NummazaNative.takeOpen() === 'add') NZ.onOpenAdd(); } catch (e) { /* старый APK */ }
   showNewsOnce();
   if (NZ.moreStart) NZ.moreStart(); // курсы, напоминания, виджет, семья (more.js)
   (function startUpdates() {

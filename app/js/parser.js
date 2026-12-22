@@ -165,7 +165,7 @@
   const PUSH_AMT = new RegExp('([+\\-\\u2212]?)' + SP + '*((?:\\d{1,3}(?:' + SP + '\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)' + SP + '*(?:₸|KZT|тг\\.?|тенге|теңге)', 'i');
   const PUSH_BALANCE = new RegExp('(доступно|остаток|баланс|қолжетімді|қалдық|available|balance)[:\\s]*[\\d\\s\\u00a0\\u202f.,]+' + SP + '*(₸|KZT|тг\\.?)?', 'gi');
   const PUSH_SKIP = /одноразов|код\s*(подтвержд|для|:)|растау\s*коды|verification\s*code|\botp\b|отклонен|отклонён|не\s*прош|недостаточно|қабылданбады|declined|insufficient/i;
-  const PUSH_IN = /зачисл|поступ|получен|пополнен|вам\s*перев|сізге|түсті|кіріс|толықтыр|received|credited|incoming|top-?up/i;
+  const PUSH_IN = /возврат|қайтар|refund|зачисл|поступ|получен|пополнен|вам\s*перев|сізге|түсті|кіріс|толықтыр|received|credited|incoming|top-?up/i;
   const PUSH_OP = new RegExp('(' + OPS.map((o) => o[0].replace(/\s+/g, '\\s+')).join('|') + ')', 'i');
   const BANK_PKG = [[/kaspi/, 'Kaspi'], [/halyk/, 'Halyk'], [/freedom|ffin/, 'Freedom'], [/jusan/, 'Jusan'], [/bcc/, 'BCC'], [/forte/, 'Forte'], [/homecredit/, 'Home Credit'], [/eubank/, 'Евразийский'], [/altyn/, 'Altyn'], [/otbasy/, 'Otbasy'], [/bereke/, 'Bereke']];
   NZ.pushBank = (pkg) => { const p = String(pkg || '').toLowerCase(); const f = BANK_PKG.find((b) => b[0].test(p)); return f ? f[1] : 'Bank'; };
@@ -181,7 +181,8 @@
     if (!amt) return null;
     const om = PUSH_OP.exec(body);
     let op = om ? opKind(om[1]) : 'misc';
-    const income = m[1] === '+' || PUSH_IN.test(body);
+    // «Покупка … зачислено 25 бонусов» — всё равно трата; «Возврат покупки» — доход
+    const income = m[1] === '+' || (PUSH_IN.test(body) && !(op === 'buy' && !/возврат|қайтар|refund/i.test(body)));
     if (income && op === 'misc') op = 'topup';
     // Описание: текст после суммы до точки; если там пусто — текст перед суммой без слова операции
     const clean = (s) => s.replace(/(kaspi\s*gold|карт[аеуы]?\s*\*+\s*\d+|\*\d{4})/gi, ' ').replace(/^[\s.,:;—–-]+|[\s.,:;—–-]+$/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -191,6 +192,12 @@
     tx.pushTime = n.time;
     tx.bank = NZ.pushBank(n.pkg);
     return tx;
+  };
+
+  // Банк прислал сумму, но операцию разобрать не удалось (коды подтверждения и отказы сюда не попадают)
+  NZ.pushUnknown = function (n) {
+    const full = String((n && n.title) || '') + '. ' + String((n && n.text) || '');
+    return /\d/.test(full) && !PUSH_SKIP.test(full) && !/\b\d{4,6}\b(?!\s*(₸|KZT|тг|тенге|теңге))/i.test(full) && !NZ.parsePush(n, {});
   };
 
   // Новые операции из уведомлений без повторов: то же уведомление может прийти дважды (обновление),

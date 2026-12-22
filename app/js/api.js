@@ -64,7 +64,7 @@
     hasSession: () => !!(auth && auth.refreshToken),
     user: () => (auth ? auth.user : null),
     async register(name, login, password) {
-      const r = await raw('/auth/register', { method: 'POST', body: { name, login, password } });
+      const r = await raw('/auth/register', { method: 'POST', body: { name, login, password, v: 2 } });
       store(r);
       return r.user;
     },

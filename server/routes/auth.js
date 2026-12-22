@@ -47,7 +47,10 @@ export function authRouter(db, opts = {}) {
   const mailer = opts.mailer;
 
   r.post('/auth/register', async (req, res) => {
-    const { name, login, password } = req.body || {};
+    const { name, login, password, v } = req.body || {};
+    // APK со старой веб-частью (до 1.5) при повторной регистрации стирал траты на телефоне.
+    // Origin "null" — это APK; пока он не скачал обновление «по воздуху», регистрацию не принимаем.
+    if (req.get('origin') === 'null' && !(Number(v) >= 2)) return res.status(426).json({ error: 'update_app' });
     const errors = {};
     const nm = typeof name === 'string' ? name.trim() : '';
     const lg = normLogin(login);

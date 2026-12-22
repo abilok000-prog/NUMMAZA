@@ -289,6 +289,37 @@ console.log('12. Версия 1.3: почта для восстановлени�
   await E.ctx.close(); await F.ctx.close();
 }
 
+console.log('Замена базы сервера: траты на телефоне не теряются');
+{
+  const G = await device('G');
+  const gl = '+7 701 555 77 88';
+  const reg = async () => {
+    await G.page.fill('#a-name', 'Мадина'); await G.page.fill('#a-login', gl); await G.page.fill('#a-pw', PW); await G.page.check('#a-agree');
+    await G.page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  };
+  await reg();
+  await G.page.waitForSelector('text=Добро пожаловать в NUMMAZA');
+  for (let i = 0; i < 3; i++) { if (i === 1) await G.page.fill('#o-income', '400000'); await G.page.locator('[data-a="onbNext"]').click(); }
+  await G.page.getByRole('button', { name: 'Попробовать на примере' }).click();
+  await G.page.waitForSelector('.safe-v');
+  await G.sync();
+  const had = await G.state(() => window.NZ.app.state.txs.length);
+  await db.query("DELETE FROM users WHERE login='+77015557788'"); // новая пустая база: аккаунта нет
+  await G.sync();
+  await G.page.waitForSelector('#a-login');
+  await G.page.fill('#a-pw', PW);
+  await G.page.locator('form [type="submit"]').first().click();
+  await G.page.waitForSelector('text=аккаунт остался в старой базе');
+  ok(true, 'вход подсказывает зарегистрироваться заново');
+  await G.page.getByRole('button', { name: 'Регистрация' }).click();
+  await reg();
+  await G.page.waitForSelector('.safe-v');
+  await G.sync();
+  ok(had > 50 && await G.state(() => window.NZ.app.state.txs.length) === had, 'все ' + had + ' операций остались на телефоне');
+  ok(await count("SELECT count(*)::int AS n FROM records r JOIN users u ON u.id=r.user_id WHERE u.login='+77015557788' AND r.kind='tx' AND NOT r.deleted") === had, 'и загружены в новую базу');
+  await G.ctx.close();
+}
+
 ok(errors.length === 0, 'нет ошибок в консоли' + (errors.length ? ':\n    ' + errors.join('\n    ') : ''));
 await browser.close();
 server.close();

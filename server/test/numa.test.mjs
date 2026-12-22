@@ -11,6 +11,7 @@ const aiFetch = async (url, init) => {
   const body = JSON.parse(init.body);
   calls.push({ url, init, body });
   const q = body.contents ? body.contents[0].parts[0].text : body.messages[1].content;
+  if (q.includes('устарела') && url.includes('gemini-test')) return new Response('no longer available', { status: 404 });
   if (q.includes('сломай')) return new Response('boom', { status: 500 });
   if (url.includes('groq.com')) return Response.json({ choices: [{ message: { role: 'assistant', content: ANSWER } }] });
   return Response.json({ candidates: [{ content: { parts: [{ text: ANSWER }] } }] });
@@ -91,4 +92,23 @@ test('Numa: разбор необычных ответов', () => {
   assert.deepEqual(parseAnswer({ candidates: [{ content: { parts: [{ text: 'Просто текст' }] } }] }), { lead: 'Просто текст', facts: [], next: '' });
   assert.equal(parseAnswer({ candidates: [{ content: { parts: [{ text: '```json\n{"lead":"Ок","facts":[1,"a","b","c","d"]}\n```' }] } }] }).facts.length, 3);
   assert.match(buildPrompt('q', 'xx').systemInstruction.parts[0].text, /русском/);
+});
+
+test('Numa: модель Gemini убрали — отвечает запасная; общий лимит на сутки', async () => {
+  const u = (await call(base, 'POST', '/api/auth/register', { name: 'Дана', login: '+77010000009', password: 'nummaza2026' })).body;
+  const r = await call(base, 'POST', '/api/numa', { q: 'модель устарела?' }, u.accessToken);
+  assert.equal(r.status, 200);
+  assert.match(calls.at(-1).url, /gemini-flash-lite-latest/);
+  const s = createApp(db, { authLimit: 1000, ai: { groqKey: '', apiKey: 'K', dailyLimit: 1, fetch: aiFetch } }).listen(0);
+  const b = `http://127.0.0.1:${s.address().port}`;
+  assert.equal((await call(b, 'POST', '/api/numa', { q: 'раз' }, u.accessToken)).status, 200);
+  assert.deepEqual((await call(b, 'POST', '/api/numa', { q: 'два' }, u.accessToken)).body, { error: 'ai_limit' });
+  s.close();
+});
+
+test('Старый APK не может зарегистрироваться, пока не обновится (иначе сотрёт траты на телефоне)', async () => {
+  const reg = (body) => fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'null' }, body: JSON.stringify(body) });
+  const me = { name: 'Нур', login: '+77010000010', password: 'nummaza2026' };
+  assert.equal((await reg(me)).status, 426);
+  assert.equal((await reg({ ...me, v: 2 })).status, 201);
 });

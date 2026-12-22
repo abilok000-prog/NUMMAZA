@@ -286,11 +286,11 @@ ok(await page.evaluate(() => window.__pushLeft) === 2, 'строка выпис�
 console.log('\n17. Версия 1.4 и «Что нового»');
 await page.evaluate(() => { location.hash = 'profile'; });
 await page.waitForSelector('[data-a="news"]');
-ok((await text()).includes('NUMMAZA 1.4'), 'в профиле версия 1.4');
+ok((await text()).includes('NUMMAZA 1.5'), 'в профиле версия 1.5');
 await page.locator('[data-a="news"]').click();
 await page.waitForSelector('.news li');
 ok(await page.locator('#sheet-h').innerText() === 'Что нового', 'открылся лист «Что нового»');
-ok(await page.locator('.news li').count() === 2, 'в списке 2 изменения версии 1.4');
+ok(await page.locator('.news li').count() === 4, 'в списке 4 изменения версии 1.5');
 ok(await page.evaluate(() => ['kk', 'en'].every((l) => { const p = window.NZ.lang; window.NZ.lang = l; const r = window.NZ.t('news.v1_4'); window.NZ.lang = p; return Array.isArray(r) && r.length === 2; })), 'список изменений переведён на казахский и английский');
 await page.locator('.sheet [data-a="closeSheet"].btn').click();
 ok(await page.locator('.news').count() === 0, '«Понятно» закрывает лист');
@@ -321,7 +321,7 @@ await page.evaluate(() => {
   location.hash = 'statements';
 });
 await page.waitForSelector('[data-a="pickFile"], #file', { state: 'attached' });
-ok(await page.locator('#push-h').count() === 0, 'в обычном APK карточки «Траты из уведомлений банка» нет');
+ok(await page.locator('a[href$="/NUMMAZA-full.apk"]').count() === 1 && await page.locator('[data-a="pushSettings"]').count() === 0, 'обычный APK объясняет, что Kaspi не читает, и даёт ссылку на полную сборку');
 await page.evaluate(() => { location.hash = 'home'; });
 await page.waitForSelector('.banner-teal a[href="https://example.com/NUMMAZA.apk"]');
 ok(true, 'обычный APK обновляется на обычный NUMMAZA.apk');
@@ -417,7 +417,16 @@ const nBefore = await page.locator('.msg-n').count();
 await page.fill('#q', 'сколько я трачу на такси?');
 await page.locator('.chat-form [type="submit"]').click();
 await page.waitForFunction((n) => document.querySelectorAll('.msg-n').length > n && !document.querySelector('.thinking'), nBefore);
-ok(await page.evaluate(() => window.__numaCalls.length) === 1, 'понятный вопрос считается на устройстве, без Gemini');
+ok(await page.evaluate(() => window.__numaCalls.length) === 2, 'набранный вопрос всегда отвечает ИИ');
+await page.locator('[data-a="ask"]').first().click();
+await page.waitForFunction((n) => document.querySelectorAll('.msg-n').length > n + 1 && !document.querySelector('.thinking'), nBefore);
+ok(await page.evaluate(() => window.__numaCalls.length) === 2, 'кнопка-подсказка считается на устройстве, без ИИ');
+await page.evaluate(() => { window.__numaOk = window.NZ.api.numa; window.NZ.api.numa = async () => { throw Object.assign(new Error('x'), { code: 'ai_quota' }); }; });
+await page.fill('#q', 'сколько я трачу на кафе?');
+await page.locator('.chat-form [type="submit"]').click();
+await page.waitForSelector('text=Лимит вопросов к ИИ');
+ok(true, 'лимит ИИ — понятное пояснение и расчёт приложения');
+await page.evaluate(() => { window.NZ.api.numa = window.__numaOk; });
 
 // Голос в браузере (Web Speech API подменён)
 await page.evaluate(() => {

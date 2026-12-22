@@ -53,3 +53,17 @@ mkdir -p "$W/cls"
 printf 'package kz.nummaza.app;\nfinal class BuildInfo { static final int VERSION_CODE = 3; static final String VERSION_NAME = "1.2"; }\n' > "$W/BuildInfo.java"
 javac -encoding UTF-8 -nowarn -cp "$JSON" -d "$W/cls" $(find "$TEST/fake" -name '*.java') "$TEST/OtaTest.java" "$ROOT/android/src/kz/nummaza/app/WebUpdater.java" "$W/BuildInfo.java"
 java -cp "$W/cls$SEP$JSON" kz.nummaza.app.OtaTest "http://127.0.0.1:$PORT" "$W/assets"
+
+# Виджет: BankParse.java должен считать траты так же, как NZ.parsePush
+cat > "$W/push.cjs" <<'JS'
+const fs = require('fs'); const root = process.argv[2];
+global.window = global; global.localStorage = { getItem: () => null, setItem() {} };
+for (const f of ['core', 'i18n', 'parser']) (0, eval)(fs.readFileSync(root + '/app/js/' + f + '.js', 'utf8'));
+const cases = [['Kaspi Gold', 'Покупка 2 500 ₸ MAGNUM. Доступно 45 000 ₸'], ['Kaspi.kz', 'Оплата 1 200,50 ₸ Yandex.Go. Остаток: 3 000 ₸'], ['Kaspi', 'Вам перевели 5 000 ₸ от Айгерим Б.'],
+  ['Kaspi', 'Перевод 10 000 ₸ Ерлан К.'], ['Kaspi', 'Возврат покупки 4 000 ₸ Wildberries'], ['Kaspi', 'Покупка 3 000 ₸ Small. Зачислено 30 бонусов'], ['Kaspi', 'Код подтверждения: 1234. Сумма 5 000 ₸'],
+  ['Kaspi', 'Сатып алу 1 800 ₸ Small. Қолжетімді 9 000 ₸'], ['Kaspi', 'Покупка 900 ₸ отклонена. Недостаточно средств'], ['Halyk', 'Пополнение 20 000 ₸'], ['Kaspi', 'Скидки до 50% в Магазине']];
+fs.writeFileSync(process.argv[3], cases.map(([t, x]) => { const r = NZ.parsePush({ pkg: 'kz.kaspi.mobile', title: t, text: x, time: Date.now() }, {}); return [r && r.amount < 0 ? Math.round(-r.amount) : 0, t, x].join('\t'); }).join('\n'));
+JS
+node "$W/push.cjs" "$ROOT" "$W/push.tsv"
+javac -encoding UTF-8 -nowarn -cp "$W/cls$SEP$JSON" -d "$W/cls" "$ROOT/android/src/kz/nummaza/app/BankParse.java" "$ROOT/android/src/kz/nummaza/app/WidgetData.java" "$TEST/WidgetTest.java"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$W/cls$SEP$JSON" kz.nummaza.app.WidgetTest "$W/push.tsv"

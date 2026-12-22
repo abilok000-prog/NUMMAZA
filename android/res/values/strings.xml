@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">Сколько можно потратить сегодня</string>
+    <string name="widget_today_desc">Диаграмма трат за сегодня и остаток на день</string>
+    <string name="widget_add">Добавить трату</string>
 </resources>

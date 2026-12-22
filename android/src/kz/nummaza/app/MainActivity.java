@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     /** Файл, полученный через «Поделиться», ждёт, пока JavaScript его заберёт (JSON или null). */
     private volatile String sharedJson;
+    private volatile String openAction;
     /** Обновления веб-части по воздуху (см. WebUpdater) */
     private WebUpdater updater;
     private final Runnable notifyUpdate = new Runnable() {
@@ -134,6 +135,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         receive(intent);
+        if (openAction != null && web != null) js("NZ.onOpenAdd && NummazaNative.takeOpen() && NZ.onOpenAdd()");
         if (sharedJson != null && web != null) {
             web.evaluateJavascript("window.NZ && NZ.app && NZ.app.pullShared && NZ.app.pullShared()", null);
         }
@@ -142,6 +144,7 @@ public class MainActivity extends Activity {
     /** ACTION_SEND (поделиться) или ACTION_VIEW (открыть с помощью): читаем файл и готовим его для JavaScript. */
     private void receive(Intent intent) {
         if (intent == null) return;
+        if ("add".equals(intent.getStringExtra("open"))) openAction = "add"; // «+» на виджете
         String action = intent.getAction();
         Uri uri = null;
         if (Intent.ACTION_SEND.equals(action)) uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -303,7 +306,12 @@ public class MainActivity extends Activity {
         /** Накопленные уведомления банков (JSON-массив); очередь после этого пустая */
         @JavascriptInterface
         public String pullNotifications() {
-            try { return BankInbox.pull(MainActivity.this); } catch (Exception e) { return "[]"; }
+            try {
+                String items = BankInbox.pull(MainActivity.this);
+                WidgetData.clearPending(MainActivity.this); // дальше эти траты считает веб-приложение
+                BalanceWidget.refreshAll(getApplicationContext());
+                return items;
+            } catch (Exception e) { return "[]"; }
         }
 
         /** Версия нативной части (для веб-кода: какие возможности есть в этом APK) */
@@ -339,6 +347,14 @@ public class MainActivity extends Activity {
             String j = sharedJson;
             sharedJson = null;
             return j;
+        }
+
+        /** Что открыть после нажатия на виджет: "add" или пустая строка; отдаётся один раз */
+        @JavascriptInterface
+        public String takeOpen() {
+            String o = openAction;
+            openAction = null;
+            return o == null ? "" : o;
         }
 
         /* ---------- 1.3: файлы, отпечаток, напоминания, виджет ---------- */
@@ -473,7 +489,7 @@ public class MainActivity extends Activity {
             try { Reminders.show(getApplicationContext(), "now:" + title, title, body); } catch (Exception ignored) { }
         }
 
-        /** Данные для виджета «Сегодня можно»: {label, value, sub} */
+        /** Данные для виджетов (см. WidgetData) */
         @JavascriptInterface
         public void setWidget(String json) {
             try { BalanceWidget.save(getApplicationContext(), json); } catch (Exception ignored) { }

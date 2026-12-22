@@ -6,8 +6,11 @@
   const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 
   const ru = {
-    prof: { more: 'Ещё', version: 'NUMMAZA 1.4 · данные хранятся на устройстве' },
-    numa: { ai: (by) => 'Ответ ИИ · ' + by, mic: 'Спросить голосом', listening: 'Слушаю…', micDenied: 'Нет доступа к микрофону — разрешите его в настройках', micNone: 'Не расслышала, попробуйте ещё раз' },
+    prof: { more: 'Ещё', version: 'NUMMAZA 1.5 · данные хранятся на устройстве' },
+    donut: { title: 'На что ушли деньги', today: 'Сегодня', week: '7 дней', period: 'Период', empty: 'Трат пока нет', spentToday: 'Потрачено сегодня', fresh: 'Новое из банка', open: 'Откройте NUMMAZA' },
+    push: { lite: 'Эта сборка приложения не видит уведомления Kaspi, поэтому оплаты сами не добавляются. Поставьте сборку с автоимпортом поверх этой: данные сохранятся.', getFull: 'Скачать сборку с Kaspi', restricted: 'Если переключатель серый: Настройки → Приложения → NUMMAZA → ⋮ → «Разрешить ограниченные настройки», затем включите доступ снова.', missed: (n) => 'Не удалось разобрать: ' + n },
+    auth: { errMoved: 'Не вышло войти. Если пароль верный, аккаунт остался в старой базе: откройте «Регистрация» и создайте его с тем же логином. Траты на этом телефоне сохранятся.' },
+    numa: { aiFail: 'ИИ сейчас недоступен, это расчёт приложения', aiLimit: 'Лимит вопросов к ИИ на сегодня закончился, это расчёт приложения', ai: (by) => 'Ответ ИИ · ' + by, mic: 'Спросить голосом', listening: 'Слушаю…', micDenied: 'Нет доступа к микрофону — разрешите его в настройках', micNone: 'Не расслышала, попробуйте ещё раз' },
     wal: { title: 'Кошелёк', net: 'Мои деньги за вычетом долгов', netSub: (a, d) => 'На счетах ' + a + ' · рассрочки и кредиты ' + d, emptyHome: 'Счета, наличные, валюта и рассрочки Kaspi Red, 0-0-12 в одном месте. Платежи по рассрочкам вычитаются из «Сегодня можно».', open: 'Открыть', onAccounts: 'На счетах' },
     acc: {
       title: 'Счета', add: 'Добавить', new: 'Новый счёт', empty: 'Добавьте карту, наличные или депозит — увидите, сколько у вас денег всего, в том числе в долларах и рублях.',
@@ -67,7 +70,7 @@
       leave: 'Выйти из семьи', leaveText: 'Ваши общие траты удалятся из семейного бюджета, личные данные останутся.', leaveYes: 'Выйти', month: 'Общие траты за месяц',
       mark: (n) => 'Семейная трата (' + n + ')', badCode: 'Код не подошёл или устарел', full: 'В семье уже 8 человек', already: 'Вы уже в семье', created: 'Семья создана — пригласите близких', joined: 'Вы в семье!'
     },
-    news: { v1_4: [
+    news: { v1_5: ['Круглая диаграмма: на что ушли деньги сегодня, за 7 дней и за период.','Android: новый виджет с диаграммой. Покупки из Kaspi появляются на нём, даже если приложение закрыто.','Numa: на вопросы, которые вы пишете или говорите, отвечает Gemini.','Если сервер переехал на новую базу, траты на телефоне сохраняются.'], v1_4: [
       'Numa стала умнее: на вопросы, которые она раньше не понимала, отвечает ИИ (Groq или Gemini). Нужен вход в аккаунт; отправляется только краткая сводка — суммы по категориям и цели, без отдельных операций.',
       'Голосовой ввод: нажмите микрофон в чате и спросите по-русски, по-казахски или по-английски.'
     ], v1_3: [
@@ -82,8 +85,11 @@
   };
 
   const kk = {
-    prof: { more: 'Тағы', version: 'NUMMAZA 1.4 · деректер құрылғыда сақталады' },
-    numa: { ai: (by) => 'ЖИ жауабы · ' + by, mic: 'Дауыспен сұрау', listening: 'Тыңдап тұрмын…', micDenied: 'Микрофонға рұқсат жоқ — баптауларда рұқсат етіңіз', micNone: 'Естімей қалдым, қайталап көріңіз' },
+    prof: { more: 'Тағы', version: 'NUMMAZA 1.5 · деректер құрылғыда сақталады' },
+    donut: { title: 'Ақша неге кетті', today: 'Бүгін', week: '7 күн', period: 'Кезең', empty: 'Әзірге шығын жоқ', spentToday: 'Бүгін жұмсалды', fresh: 'Банктен жаңа', open: 'NUMMAZA-ны ашыңыз' },
+    push: { lite: 'Қосымшаның бұл нұсқасы Kaspi хабарламаларын көрмейді, сондықтан төлемдер өзі қосылмайды. Автоимпорты бар нұсқаны осының үстіне орнатыңыз: деректер сақталады.', getFull: 'Kaspi бар нұсқаны жүктеу', restricted: 'Ауыстырғыш сұр болса: Баптаулар → Қосымшалар → NUMMAZA → ⋮ → «Шектеулі баптауларға рұқсат беру», содан кейін рұқсатты қайта қосыңыз.', missed: (n) => 'Танылмаған хабарлама: ' + n },
+    auth: { errMoved: 'Кіру мүмкін болмады. Құпиясөз дұрыс болса, аккаунт ескі базада қалған: «Тіркелу» бөлімін ашып, сол логинмен қайта тіркеліңіз. Осы телефондағы шығындар сақталады.' },
+    numa: { aiFail: 'ЖИ қазір қолжетімсіз, бұл — қосымшаның есебі', aiLimit: 'ЖИ-ге бүгінгі сұрақ лимиті бітті, бұл — қосымшаның есебі', ai: (by) => 'ЖИ жауабы · ' + by, mic: 'Дауыспен сұрау', listening: 'Тыңдап тұрмын…', micDenied: 'Микрофонға рұқсат жоқ — баптауларда рұқсат етіңіз', micNone: 'Естімей қалдым, қайталап көріңіз' },
     wal: { title: 'Әмиян', net: 'Қарыздарды шегергендегі ақшам', netSub: (a, d) => 'Шоттарда ' + a + ' · бөліп төлеу мен несие ' + d, emptyHome: 'Шоттар, қолма-қол ақша, валюта және Kaspi Red, 0-0-12 бөліп төлеулері бір жерде. Бөліп төлеу төлемдері «Бүгін жұмсауға болады» сомасынан шегеріледі.', open: 'Ашу', onAccounts: 'Шоттарда' },
     acc: {
       title: 'Шоттар', add: 'Қосу', new: 'Жаңа шот', empty: 'Картаны, қолма-қол ақшаны немесе депозитті қосыңыз — барлық ақшаңыз, оның ішінде доллар мен рубльдегісі көрінеді.',
@@ -143,7 +149,7 @@
       leave: 'Отбасынан шығу', leaveText: 'Ортақ шығындарыңыз отбасылық бюджеттен жойылады, жеке деректер қалады.', leaveYes: 'Шығу', month: 'Айдағы ортақ шығындар',
       mark: (n) => 'Отбасылық шығын (' + n + ')', badCode: 'Код жарамсыз немесе мерзімі өткен', full: 'Отбасында 8 адам бар', already: 'Сіз отбасындасыз', created: 'Отбасы құрылды — жақындарыңызды шақырыңыз', joined: 'Сіз отбасындасыз!'
     },
-    news: { v1_4: [
+    news: { v1_5: ['Дөңгелек диаграмма: ақша бүгін, 7 күнде және кезеңде неге кеткені.','Android: диаграммасы бар жаңа виджет. Kaspi төлемдері қосымша жабық тұрса да көрінеді.','Numa: жазған не айтқан сұрағыңызға Gemini жауап береді.','Сервер жаңа базаға көшсе де, телефондағы шығындар сақталады.'], v1_4: [
       'Numa ақылдырақ болды: бұрын түсінбеген сұрақтарға ЖИ (Groq немесе Gemini) жауап береді. Аккаунтқа кіру керек; тек қысқа шолу жіберіледі — санаттар бойынша сомалар мен мақсаттар, жеке операцияларсыз.',
       'Дауыспен енгізу: чаттағы микрофонды басып, орысша, қазақша немесе ағылшынша сұраңыз.'
     ], v1_3: [
@@ -158,8 +164,11 @@
   };
 
   const en = {
-    prof: { more: 'More', version: 'NUMMAZA 1.4 · data stays on your device' },
-    numa: { ai: (by) => 'AI answer · ' + by, mic: 'Ask by voice', listening: 'Listening…', micDenied: 'No microphone access — allow it in settings', micNone: 'I didn’t catch that, please try again' },
+    prof: { more: 'More', version: 'NUMMAZA 1.5 · data stays on your device' },
+    donut: { title: 'Where the money went', today: 'Today', week: '7 days', period: 'Period', empty: 'No expenses yet', spentToday: 'Spent today', fresh: 'New from bank', open: 'Open NUMMAZA' },
+    push: { lite: 'This build can’t see Kaspi notifications, so payments aren’t added automatically. Install the auto-import build over this one: your data stays.', getFull: 'Get the Kaspi build', restricted: 'If the switch is greyed out: Settings → Apps → NUMMAZA → ⋮ → “Allow restricted settings”, then turn access on again.', missed: (n) => 'Couldn’t read: ' + n },
+    auth: { errMoved: 'Couldn’t sign in. If the password is right, your account is still in the old database: open “Sign up” and create it with the same login. Expenses on this phone will be kept.' },
+    numa: { aiFail: 'AI is unavailable right now; this is the app’s own calculation', aiLimit: 'Today’s AI question limit is used up; this is the app’s own calculation', ai: (by) => 'AI answer · ' + by, mic: 'Ask by voice', listening: 'Listening…', micDenied: 'No microphone access — allow it in settings', micNone: 'I didn’t catch that, please try again' },
     wal: { title: 'Wallet', net: 'My money minus debts', netSub: (a, d) => 'Accounts ' + a + ' · installments and loans ' + d, emptyHome: 'Accounts, cash, foreign currency and Kaspi Red / 0-0-12 installments in one place. Installment payments are set aside from “Safe to spend”.', open: 'Open', onAccounts: 'In accounts' },
     acc: {
       title: 'Accounts', add: 'Add', new: 'New account', empty: 'Add a card, cash or a deposit to see how much money you have in total, including dollars and rubles.',
@@ -219,7 +228,7 @@
       leave: 'Leave family', leaveText: 'Your shared expenses will be removed from the family budget; personal data stays.', leaveYes: 'Leave', month: 'Shared spending this month',
       mark: (n) => 'Family expense (' + n + ')', badCode: 'The code is wrong or expired', full: 'The family already has 8 members', already: 'You are already in a family', created: 'Family created — invite your loved ones', joined: 'You joined the family!'
     },
-    news: { v1_4: [
+    news: { v1_5: ['Donut chart: where the money went today, over 7 days and this period.','Android: a new widget with the chart. Kaspi payments show up on it even while the app is closed.','Numa: questions you type or say are answered by Gemini.','If the server moves to a new database, expenses on your phone are kept.'], v1_4: [
       'Numa got smarter: AI (Groq or Gemini) answers the questions she didn’t understand before. Requires signing in; only a short summary is sent — totals by category and goals, no individual transactions.',
       'Voice input: tap the microphone in the chat and ask in Russian, Kazakh or English.'
     ], v1_3: [

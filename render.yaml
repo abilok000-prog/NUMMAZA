@@ -14,7 +14,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       # База: строка подключения задаётся в панели Render (Environment) — сейчас это Neon, см. docs/NEON.md.
-      # Бесплатная база Render (nummaza-db ниже) удаляется через 30 дней, поэтому данные перенесены в Neon.
+      # Базу Render не создаём: бесплатная удаляется через 30 дней.
       - key: DATABASE_URL
         sync: false
       # Письма с кодом для восстановления пароля (Brevo, см. docs/EMAIL.md)
@@ -38,14 +38,10 @@ services:
       - key: GEMINI_API_KEY   # ключ Gemini для Numa (Google AI Studio); вставляется вручную в Render
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
+      - key: AI_DAILY_LIMIT  # не больше стольких вопросов к ИИ в сутки на весь сервер
+        value: "200"
       - key: APK_URL   # последний APK для кнопки «Скачать» в приложении (релизы GitHub)
         value: https://github.com/abilok000-prog/NUMMAZA/releases/latest/download/NUMMAZA.apk
       - key: ALLOWED_ORIGINS
         sync: false   # при необходимости: другие сайты через запятую
-# Старая бесплатная база Render: оставлена до переноса данных в Neon (server/scripts/migrate-db.mjs).
-# После переноса и проверки её можно удалить в панели Render.
-databases:
-  - name: nummaza-db
-    plan: free
-    region: frankfurt

@@ -399,7 +399,17 @@
     const s = S();
     if (!s.account || !s.profile.onboarded) return;
     const st = NZ.safeToday(s, NZ.today());
-    try { nat().setWidget(JSON.stringify({ label: t('home.safe'), value: M(st.value), sub: s.profile.income ? t('home.daysLeft', t('c.days', st.daysLeft), M(Math.max(0, st.leftTotal))) : '' })); } catch (e) { /* старый APK */ }
+    const td = NZ.today();
+    const b = NZ.breakdown(s, td, td);
+    // Числа нужны виджету, чтобы самому вычесть новую покупку из Kaspi и перейти на новый день, пока приложение закрыто
+    try {
+      nat().setWidget(JSON.stringify({
+        label: t('home.safe'), value: M(st.value), sub: s.profile.income ? t('home.daysLeft', t('c.days', st.daysLeft), M(Math.max(0, st.leftTotal))) : '',
+        day: td, safe: Math.round(st.raw), spent: Math.round(b.total), spentLabel: t('donut.spentToday'), fresh: t('donut.fresh'), empty: t('donut.empty'), open: t('donut.open'),
+        next: st.daysLeft > 1 ? Math.max(0, Math.floor(st.leftTotal / (st.daysLeft - 1) / 10) * 10) : -1, nextDay: NZ.addDays(td, 1),
+        segs: b.segs.map((g) => ({ c: g.cat === 'rest' ? '#8A939E' : NZ.CATS[g.cat].color, v: Math.round(g.sum), n: g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat) }))
+      }));
+    } catch (e) { /* старый APK */ }
   }
   let envBefore = null;
   EXT.onSaved.push(function (s) {

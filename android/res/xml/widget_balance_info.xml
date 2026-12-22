@@ -7,7 +7,7 @@
     android:minResizeWidth="110dp"
     android:minResizeHeight="60dp"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_balance"
     android:previewLayout="@layout/widget_balance"
     android:description="@string/widget_desc"

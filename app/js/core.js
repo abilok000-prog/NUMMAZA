@@ -5,7 +5,7 @@
   const NZ = (window.NZ = window.NZ || {});
 
   // Версия приложения. При выпуске новой версии добавьте в i18n.js запись news.vX_Y (для 1.3 — news.v1_3) — экран «Что нового» покажется один раз.
-  NZ.VERSION = '1.4';
+  NZ.VERSION = '1.5';
 
   // Точки расширения: новые экраны, листы и действия регистрируются из money.js / more.js,
   // app.js их подхватывает (маршруты, кнопки data-a, формы data-form, карточки на «Обзоре» и в «Профиле»).
@@ -140,6 +140,17 @@
     const m = {};
     txs.forEach((t) => { m[t.cat] = (m[t.cat] || 0) - t.amount; });
     return m;
+  };
+
+  // Доли трат по категориям за дни from…to включительно: до 5 крупных, остальное — «rest»
+  NZ.breakdown = function (state, from, to) {
+    const list = NZ.spendIn(state.txs, from, NZ.addDays(to, 1));
+    const bc = NZ.byCat(list);
+    const all = Object.keys(bc).map((c) => ({ cat: c, sum: bc[c] })).sort((a, b) => b.sum - a.sum);
+    const segs = all.length > 6 ? all.slice(0, 5) : all;
+    const rest = all.slice(segs.length);
+    if (rest.length) segs.push({ cat: 'rest', sum: NZ.sum(rest, (x) => x.sum), n: rest.length });
+    return { total: NZ.sum(list, (x) => -x.amount), count: list.length, segs };
   };
 
   /* ---------- Регулярные платежи ---------- */
