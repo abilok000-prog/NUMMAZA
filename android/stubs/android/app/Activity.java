@@ -4,9 +4,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Window;
 /** Заглушка только для компиляции. */
 public class Activity extends Context {
     public static final int RESULT_OK = -1;
+    public Window getWindow() { throw new RuntimeException("stub"); }
     protected void onCreate(Bundle savedInstanceState) { throw new RuntimeException("stub"); }
     protected void onActivityResult(int requestCode, int resultCode, Intent data) { throw new RuntimeException("stub"); }
     protected void onSaveInstanceState(Bundle outState) { throw new RuntimeException("stub"); }

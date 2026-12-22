@@ -103,7 +103,7 @@ final class Reminders {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body))
-            .setColor(0xFF0B6E64)
+            .setColor(0xFF111113)
             .setAutoCancel(true)
             .setContentIntent(pi);
         try { nm.notify(id == null || id.isEmpty() ? (int) (System.currentTimeMillis() & 0x7fffffff) : id.hashCode(), b.build()); }

@@ -15,7 +15,7 @@ const ratesSource = async () => ({ USD: 447.52, EUR: 502.21, RUB: 5.41, date: '2
 let db, server, base;
 before(async () => {
   db = await openDb({ pglite: true });
-  server = createApp(db, { authLimit: 1000, mailer, pushSender, ratesSource }).listen(0);
+  server = createApp(db, { authLimit: 1000, mailer, pushSender, ratesSource, forgotMinMs: 30 }).listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { server.close(); await db.close(); });
@@ -34,9 +34,12 @@ test('сброс пароля: почта, код, новый пароль, ст
   const none = await call('POST', '/api/auth/forgot', { login: '+77010001122' });
   assert.equal(none.status, 200);
   assert.equal(mails.length, 0, 'без почты письмо не уходит, но ответ тот же');
-  assert.equal((await call('PUT', '/api/me/email', { email: 'bad' }, u.accessToken)).status, 400);
-  const set = await call('PUT', '/api/me/email', { email: 'Aidana@Mail.kz' }, u.accessToken);
-  assert.equal(set.body.user.email, 'aidana@mail.kz');
+  assert.equal((await call('PUT', '/api/me/email', { v: 2, email: 'bad' }, u.accessToken)).status, 400);
+  const set = await call('PUT', '/api/me/email', { v: 2, email: 'Aidana@Mail.kz' }, u.accessToken);
+  assert.deepEqual([set.body.ok, set.body.mail, set.body.pending, set.body.user.email], [true, true, true, null]);
+  const confirmed = await call('POST', '/api/me/email/verify', { code: codeFrom(mails.pop()) }, u.accessToken);
+  assert.equal(confirmed.body.user.email, 'aidana@mail.kz');
+  assert.equal(confirmed.body.user.emailVerified, true);
   assert.equal((await call('POST', '/api/auth/forgot', { login: '87010001122', lang: 'kk' })).status, 200);
   assert.equal(mails.length, 1);
   assert.equal(mails[0].to, 'aidana@mail.kz');
@@ -138,7 +141,7 @@ test('курсы валют НБ РК', async () => {
 
 test('синхронизация принимает рассрочки и счета', async () => {
   const u = await reg('loan@test.kz');
-  const r = await call('POST', '/api/sync', { cursor: 0, changes: [
+  const r = await call('POST', '/api/sync', { v: 2, cursor: 0, changes: [
     { kind: 'loan', id: 'l1', data: { name: 'iPhone 0-0-12', monthly: 45000, left: 10, next: '2026-11-20' }, updatedAt: 1 },
     { kind: 'acc', id: 'a1', data: { name: 'Наличные', cur: 'KZT', balance: 20000 }, updatedAt: 1 }
   ] }, u.accessToken);

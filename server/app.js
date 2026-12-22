@@ -47,6 +47,7 @@ export function createApp(db, opts = {}) {
 
   app.use('/api', express.json({ limit: '2mb' }));
   app.use('/api/auth', rateLimit({ limit: opts.authLimit || 20, windowMs: 60_000 }));
+  app.use('/api/me/email', rateLimit({ limit: opts.authLimit || 20, windowMs: 60_000 })); // письма с кодом и ввод кода
   app.use('/api', rateLimit({ limit: 300, windowMs: 60_000 }));
 
   app.get('/api/health', async (req, res) => {
@@ -59,7 +60,7 @@ export function createApp(db, opts = {}) {
     if (!manifest) manifest = buildManifest(appDir, { minNative: opts.minNative ?? process.env.MIN_NATIVE, apkUrl: opts.apkUrl ?? process.env.APK_URL, apk: opts.apk || readApkVersion(BUILD_SH) });
     res.set('Cache-Control', 'no-cache').json(manifest);
   });
-  app.use('/api', authRouter(db, { mailer: opts.mailer || createMailer() }));
+  app.use('/api', authRouter(db, { mailer: opts.mailer || createMailer(), forgotMinMs: opts.forgotMinMs }));
   app.use('/api', syncRouter(db));
   app.use('/api', ratesRouter(opts.ratesSource));
   app.use('/api', pushRouter(db, opts.pushSender || null));

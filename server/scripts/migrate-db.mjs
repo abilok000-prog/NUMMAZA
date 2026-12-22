@@ -14,7 +14,7 @@
 // Старую базу скрипт только читает.
 import { openDb } from '../db.js';
 
-const TABLES = ['users', 'sessions', 'records', 'password_resets', 'push_subs', 'push_items', 'families', 'family_members', 'family_invites', 'family_records'];
+const TABLES = ['users', 'sessions', 'records', 'password_resets', 'reset_codes', 'email_codes', 'push_subs', 'push_items', 'families', 'family_members', 'family_invites', 'family_records'];
 const BATCH = 200;
 
 const conn = (u) => (u.startsWith('pglite:') ? { pglite: u.slice(7) || true } : { url: u });

@@ -17,7 +17,8 @@ services:
       # Базу Render не создаём: бесплатная удаляется через 30 дней.
       - key: DATABASE_URL
         sync: false
-      # Письма с кодом для восстановления пароля (Brevo, см. docs/EMAIL.md)
+      # Письма с кодом (восстановление пароля, подтверждение почты) через Brevo, см. docs/EMAIL.md.
+      # Без BREVO_API_KEY и MAIL_FROM код пишется только в лог сервера.
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM

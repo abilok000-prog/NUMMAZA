@@ -5,7 +5,10 @@ import android.app.NotificationManager;
 import android.content.ContentValues;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.drawable.ColorDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.database.Cursor;
@@ -16,6 +19,8 @@ import android.os.CancellationSignal;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.view.View;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -47,6 +52,10 @@ public class MainActivity extends Activity {
     /** Android 8–9: файл ждёт, пока пользователь выберет, куда сохранить */
     private volatile byte[] pendingSave;
     private WebView web;
+    /** Сколько ждать ответа страницы на «Назад», мс */
+    private static final int BACK_TIMEOUT = 700;
+    private boolean backWaiting;
+    private int backSeq;
     private static final int MAX_SHARED = 10 * 1024 * 1024; // как в веб-части: до 10 МБ
     private ValueCallback<Uri[]> fileCallback;
     /** Файл, полученный через «Поделиться», ждёт, пока JavaScript его заберёт (JSON или null). */
@@ -72,7 +81,6 @@ public class MainActivity extends Activity {
         updater = new WebUpdater(this);
         updater.prepare();
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF4F5F7);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -107,8 +115,13 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "text/csv", "text/comma-separated-values", "text/plain" });
+                String[] accept = params == null ? null : params.getAcceptTypes();
+                if (accept != null && accept.length > 0 && accept[0] != null && accept[0].startsWith("image/")) {
+                    pick.setType("image/*"); // фото профиля
+                } else {
+                    pick.setType("*/*");
+                    pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "text/csv", "text/comma-separated-values", "text/plain" });
+                }
                 try {
                     startActivityForResult(Intent.createChooser(pick, "NUMMAZA"), PICK_FILE);
                     return true;
@@ -121,6 +134,15 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "NummazaNative");
         setContentView(web);
+        // Цвет полос и фона — до загрузки страницы, чтобы не мигало белым
+        SharedPreferences bars = getSharedPreferences("bars", MODE_PRIVATE);
+        String bg = bars.getString("bg", "");
+        boolean dark = "1".equals(bars.getString("dark", ""));
+        if (!validColor(bg)) { // первый запуск — по системной теме
+            dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            bg = dark ? "#000000" : "#F5F5F7";
+        }
+        paintBars(bg, dark);
         if (state != null) web.restoreState(state);
         else {
             receive(getIntent());
@@ -241,8 +263,54 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    private static boolean validColor(String hex) {
+        return hex != null && hex.matches("#[0-9A-Fa-f]{6}");
+    }
+
+    /** Полоса статуса, нижняя полоса и фон — в цвет темы приложения (только из UI-потока) */
+    @SuppressWarnings("deprecation")
+    private void paintBars(String bg, boolean dark) {
+        int color = (int) (0xFF000000L | Long.parseLong(bg.substring(1), 16));
+        Window w = getWindow();
+        w.setStatusBarColor(color);
+        w.setNavigationBarColor(color);
+        w.setBackgroundDrawable(new ColorDrawable(color));
+        if (web != null) web.setBackgroundColor(color);
+        View decor = w.getDecorView();
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int flags = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? flags & ~light : flags | light); // на светлом фоне значки тёмные
+    }
+
+    /** «Назад» сначала отдаём странице: "true" — обработала сама (лист, экран), "false" — мы на главном */
     @Override
     public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
+        if (backWaiting) return; // повторное нажатие, пока ждём ответа, ничего не делает
+        backWaiting = true;
+        final int seq = ++backSeq;
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!backWaiting || seq != backSeq) return;
+                backWaiting = false;
+                defaultBack();
+            }
+        }, BACK_TIMEOUT);
+        web.evaluateJavascript("window.NZ && NZ.app && NZ.app.onBack ? NZ.app.onBack() : null", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                if (!backWaiting || seq != backSeq) return; // опоздавший ответ
+                backWaiting = false;
+                String r = value == null ? "" : value.replace("\"", "");
+                if ("false".equals(r)) MainActivity.super.onBackPressed();
+                else if (!"true".equals(r)) defaultBack();
+            }
+        });
+    }
+
+    /** Прежнее поведение: страница не умеет отвечать или молчит */
+    private void defaultBack() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
@@ -268,6 +336,19 @@ public class MainActivity extends Activity {
         /** Есть ли в этой сборке автоимпорт из уведомлений банков (NUMMAZA-full.apk) */
         @JavascriptInterface
         public boolean bankNotif() { return BuildInfo.BANK_NOTIF; }
+
+        /** Цвет темы, выбранной в приложении: фон "#RRGGBB" и тёмная ли она (значки полос тогда светлые) */
+        @JavascriptInterface
+        public void setBars(final String bgHex, final boolean dark) {
+            if (!validColor(bgHex)) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    getSharedPreferences("bars", MODE_PRIVATE).edit().putString("bg", bgHex).putString("dark", dark ? "1" : "0").apply();
+                    paintBars(bgHex, dark);
+                }
+            });
+        }
 
         /** Голосовой ввод для Numa: окно распознавания Google; текст вернётся в NZ.onSpeech */
         @JavascriptInterface

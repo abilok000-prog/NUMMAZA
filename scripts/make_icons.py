@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 out = pathlib.Path(__file__).resolve().parent.parent / 'app' / 'icons'
 out.mkdir(parents=True, exist_ok=True)
-TEAL = (11, 110, 100, 255)
+BLACK = (0, 0, 0, 255)
 WHITE = (255, 255, 255, 255)
 PATH = [(38, 70), (38, 38), (70, 70), (70, 38)]  # знак «N» в поле 108×108
 
@@ -15,7 +15,7 @@ def icon(size, glyph):
     """glyph — какую долю иконки занимает знак (у maskable меньше: края обрезает система)."""
     ss = 4  # рисуем крупнее и уменьшаем — гладкие края
     S = size * ss
-    im = Image.new('RGBA', (S, S), TEAL)
+    im = Image.new('RGBA', (S, S), BLACK)
     d = ImageDraw.Draw(im)
     k = S * glyph / 32  # знак 32×32 единицы (от 38 до 70)
     pts = [((x - 54) * k + S / 2, (y - 54) * k + S / 2) for x, y in PATH]

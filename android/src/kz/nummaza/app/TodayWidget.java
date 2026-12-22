@@ -82,7 +82,7 @@ public class TodayWidget extends AppWidgetProvider {
         float w = SIZE * 0.13f;
         p.setStrokeWidth(w);
         RectF box = new RectF(w / 2, w / 2, SIZE - w / 2, SIZE - w / 2);
-        p.setColor(0x33809A95); // дорожка видна и на светлой, и на тёмной карточке
+        p.setColor(0x33808088); // дорожка видна и на светлой, и на тёмной карточке
         c.drawArc(box, 0, 360, false, p);
         long total = 0;
         for (WidgetData.Seg s : d.segs) total += s.sum;
