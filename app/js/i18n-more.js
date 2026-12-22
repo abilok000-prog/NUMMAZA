@@ -6,7 +6,7 @@
   const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 
   const ru = {
-    prof: { more: 'Ещё', version: 'NUMMAZA 1.6 · данные хранятся на устройстве' },
+    prof: { version: 'NUMMAZA 1.6' },
     donut: { title: 'На что ушли деньги', today: 'Сегодня', week: '7 дней', period: 'Период', empty: 'Трат пока нет', spentToday: 'Потрачено сегодня', fresh: 'Новое из банка', open: 'Откройте NUMMAZA' },
     push: { lite: 'Эта сборка приложения не видит уведомления Kaspi, поэтому оплаты сами не добавляются. Поставьте сборку с автоимпортом поверх этой: данные сохранятся.', getFull: 'Скачать сборку с Kaspi', restricted: 'Если переключатель серый: Настройки → Приложения → NUMMAZA → ⋮ → «Разрешить ограниченные настройки», затем включите доступ снова.', missed: (n) => 'Не удалось разобрать: ' + n },
     auth: { errMoved: 'Не вышло войти. Если пароль верный, аккаунт остался в старой базе: откройте «Регистрация» и создайте его с тем же логином. Траты на этом телефоне сохранятся.' },
@@ -52,16 +52,8 @@
       setT: 'Придумайте PIN-код', setS: '4 цифры', repeatT: 'Повторите PIN-код', repeatS: 'Ещё раз те же 4 цифры', mismatch: 'Коды не совпали, попробуйте ещё раз',
       on: 'PIN-код включён', off: 'PIN-код выключен', bioOn: 'Вход по отпечатку / Face ID включён', bioFail: 'Не получилось включить вход по отпечатку'
     },
-    rec: {
-      section: 'Восстановление пароля', has: (e) => 'Код для нового пароля придёт на ' + e, change: 'Изменить почту', label: 'Почта для восстановления', hint: 'Если забудете пароль, пришлём код на эту почту.',
-      saved: 'Почта сохранена', errEmail: 'Проверьте адрес почты',
-      title: 'Восстановление пароля', s1: 'Введите телефон или почту, с которыми входите. Пришлём код на почту, привязанную к аккаунту.', send: 'Получить код',
-      noEmail: 'Нет почты в аккаунте? Тогда восстановить пароль нельзя — привяжите почту в «Профиле», пока помните пароль.',
-      s2: 'Если к аккаунту привязана почта, код уже там (проверьте и «Спам»). Код действует 15 минут.', code: 'Код из письма', newPw: 'Новый пароль', reset: 'Сменить пароль и войти', again: 'Отправить код ещё раз',
-      done: 'Пароль изменён, вы вошли', badCode: (n) => 'Неверный код' + (n !== '' ? '. Осталось попыток: ' + n : ''), expired: 'Код устарел — запросите новый'
-    },
     fam: {
-      title: 'Семейный бюджет', needServer: 'Семейный бюджет работает при входе через сервер.', introT: 'Общие траты семьи', introS: 'Создайте семью и пригласите близких по коду. Каждый сам отмечает, какие траты общие — личные операции никто не видит.',
+      title: 'Семейный бюджет', introT: 'Общие траты семьи', introS: 'Создайте семью и пригласите близких по коду. Каждый сам отмечает, какие траты общие — личные операции никто не видит.',
       name: 'Название', namePh: 'Наша семья', create: 'Создать семью', joinT: 'Есть код приглашения?', code: 'Код из 6 символов', join: 'Вступить',
       over: (x) => 'Лимит превышен на ' + x, left: (x, l) => 'Осталось ' + x + ' из ' + l, noLimit: 'Лимит на месяц не задан', members: 'Участники', invite: 'Пригласить',
       codeIs: (c) => 'Код приглашения: ' + c + '. Действует 48 часов, один раз. Отправьте его близкому: «Профиль → Семейный бюджет → Вступить».',
@@ -85,7 +77,7 @@
   };
 
   const kk = {
-    prof: { more: 'Тағы', version: 'NUMMAZA 1.6 · деректер құрылғыда сақталады' },
+    prof: { version: 'NUMMAZA 1.6' },
     donut: { title: 'Ақша неге кетті', today: 'Бүгін', week: '7 күн', period: 'Кезең', empty: 'Әзірге шығын жоқ', spentToday: 'Бүгін жұмсалды', fresh: 'Банктен жаңа', open: 'NUMMAZA-ны ашыңыз' },
     push: { lite: 'Қосымшаның бұл нұсқасы Kaspi хабарламаларын көрмейді, сондықтан төлемдер өзі қосылмайды. Автоимпорты бар нұсқаны осының үстіне орнатыңыз: деректер сақталады.', getFull: 'Kaspi бар нұсқаны жүктеу', restricted: 'Ауыстырғыш сұр болса: Баптаулар → Қосымшалар → NUMMAZA → ⋮ → «Шектеулі баптауларға рұқсат беру», содан кейін рұқсатты қайта қосыңыз.', missed: (n) => 'Танылмаған хабарлама: ' + n },
     auth: { errMoved: 'Кіру мүмкін болмады. Құпиясөз дұрыс болса, аккаунт ескі базада қалған: «Тіркелу» бөлімін ашып, сол логинмен қайта тіркеліңіз. Осы телефондағы шығындар сақталады.' },
@@ -131,16 +123,8 @@
       setT: 'PIN-код ойлап табыңыз', setS: '4 сан', repeatT: 'PIN-кодты қайталаңыз', repeatS: 'Сол 4 санды тағы бір рет', mismatch: 'Кодтар сәйкес келмеді, қайталап көріңіз',
       on: 'PIN-код қосылды', off: 'PIN-код өшірілді', bioOn: 'Саусақ ізі / Face ID арқылы кіру қосылды', bioFail: 'Саусақ ізімен кіруді қосу мүмкін болмады'
     },
-    rec: {
-      section: 'Құпиясөзді қалпына келтіру', has: (e) => 'Жаңа құпиясөз коды мына поштаға келеді: ' + e, change: 'Поштаны өзгерту', label: 'Қалпына келтіру поштасы', hint: 'Құпиясөзді ұмытсаңыз, кодты осы поштаға жібереміз.',
-      saved: 'Пошта сақталды', errEmail: 'Пошта мекенжайын тексеріңіз',
-      title: 'Құпиясөзді қалпына келтіру', s1: 'Кіретін телефон немесе поштаны енгізіңіз. Аккаунтқа байланған поштаға код жібереміз.', send: 'Код алу',
-      noEmail: 'Аккаунтта пошта жоқ па? Онда құпиясөзді қалпына келтіру мүмкін емес — құпиясөзді есте сақтап тұрғанда «Профильде» поштаны байлаңыз.',
-      s2: 'Аккаунтқа пошта байланған болса, код сонда («Спам» қалтасын да қараңыз). Код 15 минут жарамды.', code: 'Хаттағы код', newPw: 'Жаңа құпиясөз', reset: 'Құпиясөзді өзгертіп, кіру', again: 'Кодты қайта жіберу',
-      done: 'Құпиясөз өзгерді, сіз кірдіңіз', badCode: (n) => 'Код қате' + (n !== '' ? '. Қалған әрекет: ' + n : ''), expired: 'Кодтың мерзімі өтті — жаңасын сұраңыз'
-    },
     fam: {
-      title: 'Отбасылық бюджет', needServer: 'Отбасылық бюджет сервер арқылы кіргенде жұмыс істейді.', introT: 'Отбасының ортақ шығындары', introS: 'Отбасын құрып, жақындарыңызды код арқылы шақырыңыз. Әркім қай шығын ортақ екенін өзі белгілейді — жеке операцияларды ешкім көрмейді.',
+      title: 'Отбасылық бюджет', introT: 'Отбасының ортақ шығындары', introS: 'Отбасын құрып, жақындарыңызды код арқылы шақырыңыз. Әркім қай шығын ортақ екенін өзі белгілейді — жеке операцияларды ешкім көрмейді.',
       name: 'Атауы', namePh: 'Біздің отбасы', create: 'Отбасын құру', joinT: 'Шақыру коды бар ма?', code: '6 таңбалы код', join: 'Қосылу',
       over: (x) => 'Лимиттен ' + x + ' асты', left: (x, l) => l + ' ішінен ' + x + ' қалды', noLimit: 'Айлық лимит берілмеген', members: 'Қатысушылар', invite: 'Шақыру',
       codeIs: (c) => 'Шақыру коды: ' + c + '. 48 сағат, бір рет жарамды. Жақыныңызға жіберіңіз: «Профиль → Отбасылық бюджет → Қосылу».',
@@ -164,7 +148,7 @@
   };
 
   const en = {
-    prof: { more: 'More', version: 'NUMMAZA 1.6 · data stays on your device' },
+    prof: { version: 'NUMMAZA 1.6' },
     donut: { title: 'Where the money went', today: 'Today', week: '7 days', period: 'Period', empty: 'No expenses yet', spentToday: 'Spent today', fresh: 'New from bank', open: 'Open NUMMAZA' },
     push: { lite: 'This build can’t see Kaspi notifications, so payments aren’t added automatically. Install the auto-import build over this one: your data stays.', getFull: 'Get the Kaspi build', restricted: 'If the switch is greyed out: Settings → Apps → NUMMAZA → ⋮ → “Allow restricted settings”, then turn access on again.', missed: (n) => 'Couldn’t read: ' + n },
     auth: { errMoved: 'Couldn’t sign in. If the password is right, your account is still in the old database: open “Sign up” and create it with the same login. Expenses on this phone will be kept.' },
@@ -210,16 +194,8 @@
       setT: 'Choose a PIN', setS: '4 digits', repeatT: 'Repeat the PIN', repeatS: 'The same 4 digits again', mismatch: 'The codes did not match, try again',
       on: 'PIN is on', off: 'PIN is off', bioOn: 'Fingerprint / Face ID unlock is on', bioFail: 'Could not turn on fingerprint unlock'
     },
-    rec: {
-      section: 'Password recovery', has: (e) => 'A reset code will be sent to ' + e, change: 'Change email', label: 'Recovery email', hint: 'If you forget your password, we will send a code to this address.',
-      saved: 'Email saved', errEmail: 'Check the email address',
-      title: 'Reset password', s1: 'Enter the phone or email you sign in with. We will send a code to the email linked to your account.', send: 'Get a code',
-      noEmail: 'No email on your account? Then the password cannot be recovered — add an email in Profile while you still remember it.',
-      s2: 'If your account has an email, the code is already there (check Spam too). It is valid for 15 minutes.', code: 'Code from the email', newPw: 'New password', reset: 'Change password and sign in', again: 'Send the code again',
-      done: 'Password changed, you are signed in', badCode: (n) => 'Wrong code' + (n !== '' ? '. Attempts left: ' + n : ''), expired: 'The code has expired — request a new one'
-    },
     fam: {
-      title: 'Family budget', needServer: 'The family budget needs a server account.', introT: 'Shared family spending', introS: 'Create a family and invite your loved ones with a code. Everyone marks which expenses are shared — nobody sees personal transactions.',
+      title: 'Family budget', introT: 'Shared family spending', introS: 'Create a family and invite your loved ones with a code. Everyone marks which expenses are shared — nobody sees personal transactions.',
       name: 'Name', namePh: 'Our family', create: 'Create family', joinT: 'Have an invite code?', code: '6-character code', join: 'Join',
       over: (x) => 'Over the limit by ' + x, left: (x, l) => x + ' left of ' + l, noLimit: 'No monthly limit set', members: 'Members', invite: 'Invite',
       codeIs: (c) => 'Invite code: ' + c + '. Valid for 48 hours, once. Send it: Profile → Family budget → Join.',

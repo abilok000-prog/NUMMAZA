@@ -18,17 +18,23 @@ const count = async (sql, p = []) => (await db.query(sql, p)).rows[0].n;
 
 const browser = await chromium.launch();
 const errors = [];
-async function device(name) {
+async function device(name, url = base) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
   await ctx.addInitScript(() => { window.NZ = { _fakeToday: '2026-11-04' }; });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(name + ' pageerror: ' + e.message));
   // «Failed to load resource» браузер пишет сам на ожидаемые ответы 401/409 и при отключённой сети — это не ошибки приложения
   page.on('console', (m) => { if ((m.type() === 'error' && !/Failed to load resource/.test(m.text())) || (m.type() === 'warning' && /i18n/.test(m.text()))) errors.push(name + ' ' + m.type() + ': ' + m.text()); });
-  await page.goto(base);
+  await page.goto(url);
   return { ctx, page, text: () => page.locator('#app').innerText(), sync: () => page.evaluate(() => window.NZ.sync.run()), state: (f) => page.evaluate(f) };
 }
 const LOGIN = '+7 701 555 44 33';
+// Фото для профиля: рисуем JPEG 900×600 прямо в браузере
+const photo = async (page) => ({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await page.evaluate(() => {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+  const g = c.getContext('2d'); for (let x = 0; x < 900; x += 6) for (let y = 0; y < 600; y += 6) { g.fillStyle = 'hsl(' + ((x * 7 + y * 13) % 360) + ',70%,50%)'; g.fillRect(x, y, 6, 6); }
+  return c.toDataURL('image/jpeg', 0.95).split(',')[1];
+}), 'base64') });
 const PW = 'nummaza2026';
 
 console.log('1. Регистрация через сервер (телефон A)');
@@ -81,6 +87,36 @@ await B.sync();
 await A.sync();
 ok(await A.state(() => window.NZ.app.state.profile.income) === 700000, 'новый доход доехал до телефона A');
 
+console.log('4а. Имя и фото на двух устройствах');
+await A.page.evaluate(() => { location.hash = 'profile'; });
+await A.page.locator('[data-a="meEdit"]').click();
+await A.page.setInputFiles('#ava-file', await photo(A.page));
+await A.page.waitForSelector('#ava-crop');
+await A.page.fill('#me-name', 'Айка');
+await A.page.locator('[data-form="me"] [type="submit"]').click();
+await A.page.waitForSelector('#ava-crop', { state: 'detached' });
+const stored = (await db.query("SELECT name, avatar FROM users WHERE login='+77015554433'")).rows[0];
+ok(stored.name === 'Айка' && /^data:image\/(webp|jpeg);base64,/.test(stored.avatar), 'имя и фото сохранены на сервере');
+ok(Buffer.from(stored.avatar.split(',')[1], 'base64').length <= 60 * 1024, 'фото не больше 60 КБ');
+ok(await A.page.locator('.me-head .ava img').count() === 1, 'фото видно в профиле');
+ok(await count("SELECT count(*)::int AS n FROM records WHERE kind='profile' AND data::text LIKE '%data:image%'") === 0, 'фото не попало в profile:main');
+await B.page.reload();
+await B.page.waitForSelector('.me-head .ava img');
+ok((await B.page.locator('.me-head h2').innerText()) === 'Айка', 'на втором устройстве те же имя и фото');
+await A.ctx.setOffline(true);
+await A.page.locator('[data-a="meEdit"]').click();
+await A.page.fill('#me-name', 'Без сети');
+await A.page.locator('[data-form="me"] [type="submit"]').click();
+await A.page.waitForSelector('#sheet .err-box');
+ok((await A.page.locator('#sheet .err-box').innerText()).includes('не сохранены') && await A.state(() => window.NZ.app.state.account.name) === 'Айка', 'без сети имя не меняется и это сказано');
+await A.ctx.setOffline(false);
+await A.page.locator('#sheet .icon-btn[data-a="closeSheet"]').click();
+await A.page.locator('[data-a="meEdit"]').click();
+await A.page.locator('[data-a="avaRemove"]').click();
+await A.page.locator('[data-form="me"] [type="submit"]').click();
+await A.page.waitForFunction(() => !window.NZ.app.ui.sheet);
+ok((await db.query("SELECT avatar FROM users WHERE login='+77015554433'")).rows[0].avatar === null && (await A.page.locator('.me-head .ava').innerText()) === 'А', 'фото удалено, снова буква');
+
 console.log('5. Без интернета');
 await A.ctx.setOffline(true);
 await A.page.goto(base + '#home').catch(() => {});
@@ -92,6 +128,7 @@ await A.page.getByRole('button', { name: 'Сохранить' }).click();
 const r = await A.sync();
 ok(r.error === 'offline', 'без сети синхронизация не падает, а ждёт');
 await A.page.evaluate(() => { location.hash = 'profile'; });
+await A.page.locator('[data-a="syncToggle"]').click();
 ok((await A.page.locator('#sync-status').innerText()).includes('Ждут отправки: 1'), 'в профиле видно: 1 изменение ждёт отправки');
 await A.ctx.setOffline(false);
 await A.sync();
@@ -213,10 +250,31 @@ console.log('12. Версия 1.3: почта для восстановлени�
   const E = await device('E');
   await signup(E, 'Мама', '+7 702 111 22 33', '600000');
   await E.page.evaluate(() => { location.hash = 'profile'; });
+  ok((await E.page.locator('#rec-card').innerText()).includes('Добавьте почту'), 'вход по телефону без почты — просьба добавить почту');
   await E.page.fill('#rec-email', 'mama@test.kz');
   await E.page.locator('[data-form="email"] button[type="submit"]').click();
+  await E.page.waitForSelector('#rec-code');
+  ok(mails.length === 1 && mails[0].to === 'mama@test.kz', 'код подтверждения отправлен на новую почту');
+  ok(await count("SELECT count(*)::int AS n FROM users WHERE email='mama@test.kz'") === 0, 'до кода почта не привязана');
+  ok(await E.page.locator('[data-a="emailResend"]').isDisabled() && /через \d+ с/.test(await E.page.locator('[data-a="emailResend"]').innerText()), 'повторная отправка — с таймером');
+  const vcode = mails[0].text.match(/\b(\d{6})\b/)[1];
+  await E.page.fill('#rec-code', vcode === '000000' ? '111111' : '000000');
+  await E.page.locator('[data-form="emailCode"] button[type="submit"]').click();
+  await E.page.waitForSelector('#rec-card .err-box');
+  ok((await E.page.locator('#rec-card .err-box').innerText()).includes('Осталось попыток: 4'), 'неверный код подтверждения: сколько попыток осталось');
+  await E.page.locator('[data-a="emailCancel"]').click();
+  await E.page.fill('#rec-email', 'mama@test.kz');
+  await E.page.locator('[data-form="email"] button[type="submit"]').click();
+  await E.page.waitForSelector('#rec-card .err-box');
+  ok((await E.page.locator('#rec-card .err-box').innerText()).includes('Повторите через 60 с'), 'второе письмо в ту же минуту — понятный отказ');
+  await db.query("UPDATE email_codes SET created_at = now() - interval '2 minutes'");
+  await E.page.locator('[data-form="email"] button[type="submit"]').click();
+  await E.page.waitForSelector('#rec-code');
+  await E.page.fill('#rec-code', mails[1].text.match(/\b(\d{6})\b/)[1]);
+  await E.page.locator('[data-form="emailCode"] button[type="submit"]').click();
   await E.page.waitForSelector('text=Почта сохранена');
-  ok(await count("SELECT count(*)::int AS n FROM users WHERE email='mama@test.kz'") === 1, 'почта для восстановления сохранена на сервере');
+  ok(await count("SELECT count(*)::int AS n FROM users WHERE email='mama@test.kz' AND email_verified") === 1, 'после кода почта привязана и подтверждена');
+  mails.length = 0;
 
   // Семья: E создаёт, F вступает по коду
   await E.page.evaluate(() => { location.hash = 'family'; });
@@ -238,6 +296,20 @@ console.log('12. Версия 1.3: почта для восстановлени�
   await F.page.locator('[data-form="famJoin"] button[type="submit"]').click();
   await F.page.waitForSelector('[data-a="famInvite"]');
   ok((await F.text()).includes('Мама') && (await F.text()).includes('Папа'), 'второй участник вступил, видит обоих');
+  await F.page.evaluate(() => { location.hash = 'profile'; });
+  await F.page.fill('#rec-email', 'mama@test.kz');
+  await F.page.locator('[data-form="email"] button[type="submit"]').click();
+  await F.page.waitForSelector('#rec-card .err-box');
+  ok((await F.page.locator('#rec-card .err-box').innerText()).includes('уже занята'), 'чужая почта — отказ');
+  await F.page.locator('[data-a="meEdit"]').click();
+  await F.page.setInputFiles('#ava-file', await photo(F.page));
+  await F.page.waitForSelector('#ava-crop');
+  await F.page.locator('[data-form="me"] [type="submit"]').click();
+  await F.page.waitForFunction(() => !window.NZ.app.ui.sheet);
+  await E.page.reload();
+  await E.page.evaluate(() => { location.hash = 'family'; });
+  await E.page.waitForSelector('.list .ava img');
+  ok(await E.page.locator('.list .ava img').count() === 1, 'в семье видно фото участника');
 
   // E отмечает трату как семейную в листе операции → F видит её в семейном бюджете
   const spendId = await E.state(() => window.NZ.app.state.txs.find((x) => x.amount < 0 && x.date.startsWith('2026-11')).id);
@@ -267,6 +339,8 @@ console.log('12. Версия 1.3: почта для восстановлени�
   await E.page.fill('#fg-login', '+7 702 111 22 33');
   await E.page.locator('[data-form="forgot1"] button[type="submit"]').click();
   await E.page.waitForSelector('#fg-code');
+  ok((await E.page.locator('#sheet').innerText()).includes('Если такой аккаунт есть'), 'текст не выдаёт, есть ли аккаунт');
+  ok(await E.page.getAttribute('#fg-code', 'inputmode') === 'numeric' && await E.page.getAttribute('#fg-code', 'autocomplete') === 'one-time-code' && await E.page.locator('[data-a="forgotResend"]').isDisabled(), 'поле кода — цифры и автоподстановка, повтор с таймером');
   ok(mails.length === 1 && mails[0].to === 'mama@test.kz', 'письмо с кодом отправлено на почту восстановления');
   const mailCode = mails[0].text.match(/\b(\d{6})\b/)[1];
   await E.page.fill('#fg-code', '000000'); await E.page.fill('#fg-pw', 'novyiparol7');
@@ -287,6 +361,34 @@ console.log('12. Версия 1.3: почта для восстановлени�
   await E.page.waitForSelector('text=Я понимаю вопросы о бюджете');
   ok(await E.page.locator('.ai-tag').count() === 0, 'без ключа Gemini: локальная подсказка, сервер ответил ai:false');
   await E.ctx.close(); await F.ctx.close();
+}
+
+console.log('Сервер без настроенной почты (mail:false)');
+{
+  const db2 = await openDb({ pglite: true });
+  const server2 = createApp(db2, { authLimit: 1000, mailer: { enabled: false, async send() {} }, ratesSource }).listen(0);
+  const H = await device('H', `http://127.0.0.1:${server2.address().port}/`);
+  await H.page.fill('#a-name', 'Нет писем'); await H.page.fill('#a-login', '+7 705 000 11 22'); await H.page.fill('#a-pw', PW); await H.page.check('#a-agree');
+  await H.page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  for (let i = 0; i < 3; i++) { await H.page.waitForSelector('[data-a="onbNext"]'); if (i === 1) await H.page.fill('#o-income', '300000'); await H.page.locator('[data-a="onbNext"]').click(); }
+  await H.page.getByRole('button', { name: 'Попробовать на примере' }).click();
+  await H.page.waitForSelector('.safe-v');
+  await H.page.evaluate(() => { location.hash = 'profile'; });
+  await H.page.fill('#rec-email', 'x@test.kz');
+  await H.page.locator('[data-form="email"] button[type="submit"]').click();
+  await H.page.waitForSelector('#rec-card .err-box');
+  const card = await H.page.locator('#rec-card').innerText();
+  ok(card.includes('не настроены') && card.includes('не привязана') && !card.includes('отправили') && await H.page.locator('#rec-code').count() === 0, 'без почты на сервере: честно сказано, кода не ждём');
+  await H.page.getByRole('button', { name: 'Выйти' }).click();
+  await H.page.waitForSelector('#a-pw');
+  await H.page.locator('[data-a="forgot"]').click();
+  await H.page.locator('[data-form="forgot1"] button[type="submit"]').click();
+  await H.page.waitForSelector('#sheet >> text=не настроены');
+  const sheet = await H.page.locator('#sheet').innerText();
+  ok(!sheet.includes('отправили') && await H.page.locator('#fg-code').count() === 0, 'сброс пароля: не пишем, что письмо отправлено');
+  await H.ctx.close();
+  server2.close();
+  await db2.close();
 }
 
 console.log('Замена базы сервера: траты на телефоне не теряются');

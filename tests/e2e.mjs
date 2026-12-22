@@ -209,6 +209,56 @@ await page.goto(url + '#profile');
 await page.fill('#p-income', '700000');
 await page.locator('#p-income').dispatchEvent('change');
 ok((await page.locator('.toast-in').innerText()).includes('Лимит обновлён'), 'смена дохода пересчитывает лимит');
+await page.goto(url + '#profile');
+const order = await page.evaluate(() => Array.from(document.querySelectorAll('#main > *')).map((el) => el.classList.contains('me-head') ? 'me' : el.querySelector('#p-income') ? 'budget' : el.querySelector('[data-a="theme"]') ? 'look' : el.querySelector('[data-a="notif2"]') ? 'notif' : el.querySelector('[data-a="pinToggle"]') ? 'sec' : el.querySelector('[data-a="myData"]') ? 'data' : el.matches('[data-a="logout"]') ? 'out' : '').filter(Boolean).join());
+ok(order === 'me,budget,look,notif,sec,data,out', 'порядок блоков профиля: ' + order);
+ok(await page.locator('#main a[href="#wallet"], #main a[href="#family"], #rec-card, .sync-foot').count() === 0, 'без сервера нет кошелька, семьи, почты и синхронизации');
+ok(await page.evaluate(() => { const c = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }; const a = document.querySelector('.me-head .ava'); const n = document.querySelector('.me-head h2'); return Math.abs(c(a) - c(n)) < 1.5 && n.getBoundingClientRect().top >= a.getBoundingClientRect().bottom; }), 'имя по центру под аватаром');
+for (const w of [320, 390]) {
+  await page.setViewportSize({ width: w, height: 844 });
+  ok(await page.evaluate(() => { const b = document.querySelector('[data-a="theme"][data-v="system"]'); return b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight < 60 && document.documentElement.scrollWidth <= window.innerWidth; }), '«Как в системе» в одну строку на ' + w);
+}
+await page.evaluate(() => { location.hash = 'family'; });
+await page.waitForTimeout(100);
+ok(await page.evaluate(() => window.NZ.app.ui.route === 'home'), 'без сервера #family ведёт на «Обзор»');
+
+// Имя и фото без сервера. JPEG 200×100 (слева красный, справа синий) с EXIF «повернуть на 90°»
+await page.goto(url + '#profile');
+const jpg = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 200; c.height = 100; const g = c.getContext('2d'); g.fillStyle = '#f00'; g.fillRect(0, 0, 100, 100); g.fillStyle = '#00f'; g.fillRect(100, 0, 100, 100); return c.toDataURL('image/jpeg', 0.95).split(',')[1]; }), 'base64');
+const exif = Buffer.from('ffe1002245786966000049492a00080000000100120103000100000006000000' + '00000000', 'hex');
+await page.locator('[data-a="meEdit"]').click();
+await page.setInputFiles('#ava-file', { name: 'x.heic', mimeType: 'image/heic', buffer: Buffer.from('not an image') });
+await page.waitForSelector('#sheet .err-box');
+ok((await page.locator('#sheet .err-box').innerText()).includes('HEIC'), 'нечитаемое фото — понятная ошибка');
+await page.setInputFiles('#ava-file', { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]) });
+await page.waitForSelector('#ava-crop');
+await page.locator('#ava-zoom').fill('1.5');
+await page.locator('#ava-zoom').fill('1');
+await page.locator('#ava-crop').focus();
+await page.keyboard.press('Shift+ArrowUp'); // фото вверх на 32 px: граница цветов уезжает со строки 128 на 96
+await page.fill('#me-name', 'Дана');
+await page.locator('[data-form="me"] [type="submit"]').click();
+await page.waitForFunction(() => !window.NZ.app.ui.sheet);
+const ava = await page.evaluate(async () => {
+  const a = window.NZ.app.state.account;
+  const i = new Image(); i.src = a.avatar; await i.decode();
+  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+  return { name: a.name, ok: /^data:image\/(webp|jpeg);base64,/.test(a.avatar), w: i.width, h: i.height, bytes: atob(a.avatar.split(',')[1]).length, bottom: Array.from(g.getImageData(128, 236, 1, 1).data), top: Array.from(g.getImageData(128, 20, 1, 1).data), mid: Array.from(g.getImageData(128, 110, 1, 1).data) };
+});
+ok(ava.name === 'Дана' && ava.ok && ava.w === 256 && ava.h === 256 && ava.bytes <= 60 * 1024, 'фото 256×256 и не больше 60 КБ: ' + ava.bytes);
+ok(ava.top[0] > 200 && ava.bottom[2] > 200 && ava.bottom[0] < 60, 'поворот из EXIF учтён');
+ok(ava.mid[2] > 200 && ava.mid[0] < 60, 'стрелки двигают фото в кадре');
+ok(await page.locator('.me-head .ava img').count() === 1 && await page.locator('.tabbar .side-only .ava img').count() === 1, 'фото в профиле и в боковом меню');
+await shot('10a-profile-photo');
+await page.locator('[data-a="meEdit"]').click();
+await page.locator('[data-a="avaRemove"]').click();
+await page.locator('[data-form="me"] [type="submit"]').click();
+ok((await page.locator('.me-head .ava').innerText()) === 'Д', 'фото удалено — снова буква');
+ok(await page.evaluate(() => window.NZ.avatarHtml('sm', { name: 'x', avatar: 'data:image/svg+xml;base64,AAAA' }).indexOf('<img') < 0 && window.NZ.avatarHtml('sm', { name: '<b>', avatar: '"><script>' }).indexOf('&lt;') > 0), 'чужая строка вместо фото не становится картинкой');
+
+await page.locator('[data-a="myData"]').click();
+ok(await page.locator('#sheet [data-a="exportCsv"], #sheet [data-a="rulesToggle"], #sheet [data-a="clearChat"], #sheet a[href="#delete"]').count() === 4, '«Мои данные»: экспорт, правила, переписка, удаление аккаунта');
+await page.keyboard.press('Escape');
 await page.locator('[data-a="notif2"][data-v="tips"]').click();
 await page.goto(url + '#home');
 ok((await page.locator('.tip').count()) === 0, 'советы отключаются в профиле');
@@ -367,13 +417,14 @@ await shot('19-wallet');
 ok(await page.evaluate(() => { const s = JSON.parse(JSON.stringify(window.NZ.app.state)); s.loans[0].next = '2026-11-08'; return window.NZ.reminderPlan(s, new Date('2026-11-04T10:00:00').getTime()).some((p) => /iPhone/.test(p.body) && p.at === new Date('2026-11-07T19:00:00').getTime()); }), 'напоминание накануне платежа запланировано');
 
 await page.evaluate(() => { location.hash = 'profile'; });
-await page.waitForSelector('[data-a="exportCsv"]');
+await page.locator('[data-a="myData"]').click();
 const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-a="exportCsv"]').click()]);
 const csvPath = await dl.path();
 const expCsv = fs.readFileSync(csvPath, 'utf8');
 ok(/\.csv$/.test(dl.suggestedFilename()) && expCsv.charCodeAt(0) === 0xFEFF && expCsv.includes('Дата;Сумма'), 'экспорт: CSV для Excel с заголовком (' + dl.suggestedFilename() + ')');
 ok(expCsv.split('\n').filter((l) => l.trim()).length === 1 + (await page.evaluate(() => window.NZ.app.state.txs.length)), 'экспорт: все операции в файле');
 
+await page.keyboard.press('Escape');
 await page.locator('[data-a="pinToggle"]').click();
 for (const k of '1234') await page.locator('.sheet [data-a="pinSetKey"][data-v="' + k + '"]').click();
 ok((await page.locator('#sheet-h').innerText()) === 'Повторите PIN-код', 'PIN: просит повторить');

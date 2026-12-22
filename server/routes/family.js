@@ -21,11 +21,11 @@ async function myFamily(db, userId) {
 async function snapshot(db, userId) {
   const f = await myFamily(db, userId);
   if (!f) return { family: null };
-  const members = (await db.query('SELECT u.id, u.name, m.joined_at FROM family_members m JOIN users u ON u.id=m.user_id WHERE m.family_id=$1 ORDER BY m.joined_at', [f.id])).rows;
+  const members = (await db.query('SELECT u.id, u.name, u.avatar, m.joined_at FROM family_members m JOIN users u ON u.id=m.user_id WHERE m.family_id=$1 ORDER BY m.joined_at', [f.id])).rows;
   const recs = (await db.query('SELECT user_id, rec_id, data FROM family_records WHERE family_id=$1 AND date >= $2 ORDER BY date DESC LIMIT 3000', [f.id, since()])).rows;
   return {
     family: { id: f.id, name: f.name, limit: Number(f.month_limit), owner: f.owner, isOwner: f.owner === userId },
-    members: members.map((m) => ({ id: m.id, name: m.name, me: m.id === userId, owner: m.id === f.owner })),
+    members: members.map((m) => ({ id: m.id, name: m.name, avatar: m.avatar || null, me: m.id === userId, owner: m.id === f.owner })),
     records: recs.map((r) => ({ id: r.rec_id, by: r.user_id, ...r.data }))
   };
 }
