@@ -77,7 +77,14 @@
   NZ.toKZT = (amount, cur) => (cur && cur !== 'KZT' ? amount * (NZ.rates[cur] || 0) : amount);
   NZ.accBalance = function (state, a) {
     if (a.cur && a.cur !== 'KZT') return a.balance || 0;
-    return (a.balance || 0) + NZ.sum((state.txs || []).filter((t) => t.acc === a.id && t.date >= (a.since || '0000')), (t) => t.amount);
+    return (a.balance || 0) + NZ.accFlow(state, a.id, a.since);
+  };
+  // Движение по счёту с даты since. Перевод между своими счетами — одна запись: с acc уходит, на accTo приходит.
+  NZ.accFlow = (state, id, since) => NZ.sum((state.txs || []).filter((t) => t.date >= (since || '0000')), (t) => (t.acc === id ? t.amount : 0) - (t.accTo === id ? t.amount : 0));
+  // Счёт удалён или стал валютным: отвязать от него операции, переводы и повторы
+  NZ.detachAcc = function (state, id) {
+    state.txs.forEach((x) => { if (x.acc === id) delete x.acc; if (x.accTo === id) delete x.accTo; });
+    (state.repeats || []).forEach((r) => { if (r.acc === id) delete r.acc; });
   };
   NZ.netWorth = function (state) {
     const accs = state.accounts || [];
@@ -100,8 +107,8 @@
     const q = (v) => { const s = String(v == null ? '' : v); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const head = NZ.t('exp.cols');
     const rows = state.txs.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((x) => [
-      x.date, x.amount, NZ.t('cat.' + x.cat), x.merchant || '', x.raw && x.raw !== x.merchant ? x.raw : '',
-      accName[x.acc] || '', NZ.t('exp.src.' + (x.source === 'manual' || x.source === 'push' ? x.source : 'statement')), x.own ? NZ.t('exp.yes') : '', x.fam ? NZ.t('exp.yes') : ''
+      x.date, x.amount, NZ.txCatName(x), x.merchant || '', x.raw && x.raw !== x.merchant ? x.raw : '',
+      [accName[x.acc], x.accTo && accName[x.accTo] ? '→ ' + accName[x.accTo] : ''].filter(Boolean).join(' '), NZ.t('exp.src.' + (['manual', 'push', 'repeat'].includes(x.source) ? x.source : 'statement')), x.own ? NZ.t('exp.yes') : '', x.fam ? NZ.t('exp.yes') : ''
     ]);
     return '﻿' + [head].concat(rows).map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
   };
@@ -129,7 +136,7 @@
     }
     if (n.pay) {
       const end = NZ.addDays(td, 31);
-      const list = NZ.upcoming(state, td).filter((u) => !u.loan).concat(NZ.loanDuesIn(state, td, end).map((d) => ({ merchant: d.loan.name, amount: d.amount, date: d.date })));
+      const list = NZ.upcoming(state, td).filter((u) => !u.loan && !u.rep).concat(NZ.repeatDuesIn(state, td, end), NZ.loanDuesIn(state, td, end).map((d) => ({ merchant: d.loan.name, amount: d.amount, date: d.date })));
       const seen = {};
       list.forEach((u) => {
         const id = 'pay:' + u.date + ':' + u.merchant;

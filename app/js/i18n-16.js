@@ -7,7 +7,16 @@
   const add = (ru, kk, en) => { merge(NZ.I18N.ru, ru); merge(NZ.I18N.kk, kk); merge(NZ.I18N.en, en); };
 
   /* ===== обзор, операции, повтор, перевод, кошелёк ===== */
-  add({}, {}, {});
+  add({
+    donut: { rest: (n) => 'Остальное (' + n + ')' },
+    exp: { src: { repeat: 'Каждый месяц' } }
+  }, {
+    donut: { rest: (n) => 'Қалғаны (' + n + ')' },
+    exp: { src: { repeat: 'Ай сайын' } }
+  }, {
+    donut: { rest: (n) => 'Other (' + n + ')' },
+    exp: { src: { repeat: 'Monthly' } }
+  });
 
   /* ===== конверты, цели, свои категории ===== */
   add({}, {}, {});

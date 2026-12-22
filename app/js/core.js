@@ -14,29 +14,106 @@
   /* ---------- Категории ---------- */
   // color — для диаграмм и полосок (читаются на светлом и тёмном фоне)
   NZ.CATS = {
-    groceries:    { kind: 'exp', color: '#1F8577' },
-    cafe:         { kind: 'exp', color: '#E8A317' },
-    transport:    { kind: 'exp', color: '#4C7BD9' },
-    shopping:     { kind: 'exp', color: '#8B6BD6' },
-    home:         { kind: 'exp', color: '#5E8C99' },
-    health:       { kind: 'exp', color: '#D9668B' },
-    subs:         { kind: 'exp', color: '#E07A3F' },
-    installments: { kind: 'exp', color: '#A07850' },
-    transfers:    { kind: 'exp', color: '#2FA3B5' },
-    gifts:        { kind: 'exp', color: '#8AA33B' },
-    other:        { kind: 'exp', color: '#8A939E' },
-    salary:       { kind: 'inc', color: '#1F8577' },
-    transfer_in:  { kind: 'inc', color: '#2FA3B5' },
-    side:         { kind: 'inc', color: '#4C7BD9' },
-    refund:       { kind: 'inc', color: '#8B6BD6' },
-    cashback:     { kind: 'inc', color: '#E8A317' },
-    other_in:     { kind: 'inc', color: '#8A939E' }
+    groceries:    { kind: 'exp', color: '#3D6FE0', icon: 'basket' },
+    cafe:         { kind: 'exp', color: '#D98E04', icon: 'cup' },
+    transport:    { kind: 'exp', color: '#3BA0E6', icon: 'car' },
+    shopping:     { kind: 'exp', color: '#8E62E0', icon: 'bag' },
+    home:         { kind: 'exp', color: '#7D8F3A', icon: 'house' },
+    health:       { kind: 'exp', color: '#E0608C', icon: 'heart' },
+    subs:         { kind: 'exp', color: '#E07A3F', icon: 'repeat' },
+    installments: { kind: 'exp', color: '#A07850', icon: 'calendar' },
+    transfers:    { kind: 'exp', color: '#5C5FA8', icon: 'arrows' },
+    gifts:        { kind: 'exp', color: '#C44FB8', icon: 'gift' },
+    other:        { kind: 'exp', color: '#8A8F98', icon: 'dots' },
+    salary:       { kind: 'inc', color: '#2E9E5B', icon: 'briefcase' },
+    transfer_in:  { kind: 'inc', color: '#3D6FE0', icon: 'down' },
+    side:         { kind: 'inc', color: '#D98E04', icon: 'wrench' },
+    refund:       { kind: 'inc', color: '#8E62E0', icon: 'back2' },
+    cashback:     { kind: 'inc', color: '#E07A3F', icon: 'percent' },
+    other_in:     { kind: 'inc', color: '#8A8F98', icon: 'plus' }
   };
-  NZ.EXP_CATS = Object.keys(NZ.CATS).filter((k) => NZ.CATS[k].kind === 'exp');
-  NZ.INC_CATS = Object.keys(NZ.CATS).filter((k) => NZ.CATS[k].kind === 'inc');
-  // Категории, которые пользователь выбирает вручную (без «переводов» и «рассрочек» — их распознаёт выписка)
-  NZ.MANUAL_EXP = ['groceries', 'cafe', 'transport', 'shopping', 'home', 'health', 'gifts', 'other'];
-  NZ.MANUAL_INC = ['salary', 'transfer_in', 'side', 'refund', 'cashback', 'other_in'];
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const BASE = {
+    EXP_CATS: Object.keys(NZ.CATS).filter((k) => NZ.CATS[k].kind === 'exp'),
+    INC_CATS: Object.keys(NZ.CATS).filter((k) => NZ.CATS[k].kind === 'inc'),
+    // Категории, которые пользователь выбирает вручную (без «переводов» и «рассрочек» — их распознаёт выписка)
+    MANUAL_EXP: ['groceries', 'cafe', 'transport', 'shopping', 'home', 'health', 'gifts', 'other'],
+    MANUAL_INC: ['salary', 'transfer_in', 'side', 'refund', 'cashback', 'other_in']
+  };
+  Object.keys(BASE).forEach((k) => { NZ[k] = BASE[k].slice(); });
+
+  /* ---------- Свои категории ----------
+     state.cats = [{ id: 'c_…', kind: 'exp'|'inc', name, icon, color, words: ['Anytime'] }] */
+  let userList = [];
+  let userMap = {};
+  // Подключить свои категории. Списки EXP_CATS, MANUAL_EXP… обновляются на месте: ссылки на них остаются рабочими.
+  NZ.useCats = function (list) {
+    userList = Array.isArray(list) ? list : [];
+    userMap = {};
+    userList.forEach((c) => {
+      if (!c || !/^c_[\w-]+$/.test(c.id)) return;
+      userMap[c.id] = {
+        id: c.id, kind: c.kind === 'inc' ? 'inc' : 'exp', custom: true, name: String(c.name || '').trim(),
+        color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : NZ.CATS.other.color, // попадает в style — только #RRGGBB
+        icon: NZ.ICONS && !own(NZ.ICONS, c.icon) ? 'dots' : c.icon || 'dots',
+        words: Array.isArray(c.words) ? c.words : []
+      };
+    });
+    const ids = (kind) => Object.keys(userMap).filter((k) => userMap[k].kind === kind);
+    Object.keys(BASE).forEach((k) => { NZ[k].splice(0, NZ[k].length, ...BASE[k], ...ids(k === 'INC_CATS' || k === 'MANUAL_INC' ? 'inc' : 'exp')); });
+  };
+  NZ.userCats = () => userList;
+  // Категория по id. Неизвестная (удалена, ещё не пришла с другого устройства, чужая в семье) → «Другое»;
+  // kind 'inc' нужен только для неизвестной категории дохода → «Другой доход».
+  NZ.cat = function (id, kind) {
+    if (own(userMap, id)) return userMap[id];
+    const k = own(NZ.CATS, id) ? id : kind === 'inc' ? 'other_in' : 'other';
+    return Object.assign({ id: k }, NZ.CATS[k]);
+  };
+  // Готовое имя, НЕ экранированное: в HTML только через esc()
+  NZ.catName = function (id, kind) { const c = NZ.cat(id, kind); return c.custom ? c.name || NZ.t('cat.other') : NZ.t('cat.' + c.id); };
+  NZ.txCat = (x) => NZ.cat(x.cat, x.amount > 0 ? 'inc' : 'exp');
+  NZ.txCatName = (x) => NZ.catName(x.cat, x.amount > 0 ? 'inc' : 'exp');
+
+  // Слова своей категории: длина совпавшего слова (0 — не подошло). Короткие слова (до 3 букв) — только целиком.
+  const plain = (v) => ' ' + String(v || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  function wordHit(text, words) {
+    const s = plain(text);
+    let best = 0;
+    (Array.isArray(words) ? words : []).forEach((w) => {
+      const k = plain(w).trim();
+      if (k && s.includes(k.length > 3 ? k : ' ' + k + ' ')) best = Math.max(best, k.length);
+    });
+    return best;
+  }
+  // id своей категории по названию магазина или null; если подошли несколько — у кого слово длиннее
+  NZ.catMatch = function (text, kind) {
+    let id = null; let best = 0;
+    Object.keys(userMap).forEach((k) => {
+      if (kind && userMap[k].kind !== kind) return;
+      const n = wordHit(text, userMap[k].words);
+      if (n > best) { best = n; id = k; }
+    });
+    return id;
+  };
+  // Прошлые операции, которые подходят по словам, но лежат в другой категории (cat — объект из state.cats или id)
+  NZ.catCandidates = function (state, cat) {
+    const c = typeof cat === 'string' ? (state.cats || []).find((x) => x.id === cat) : cat;
+    if (!c) return [];
+    return state.txs.filter((x) => !x.own && !x.transfer && x.cat !== c.id && (x.amount > 0) === (c.kind === 'inc') && wordHit((x.raw || '') + ' ' + (x.merchant || ''), c.words) > 0);
+  };
+  // Удалить свою категорию: операции и повторы уходят в «Другое» / «Другой доход», конверт и правила убираются
+  NZ.removeCat = function (state, id) {
+    if (!(state.cats || []).some((c) => c.id === id)) return;
+    const move = (x) => { if (x.cat === id) x.cat = x.amount > 0 ? 'other_in' : 'other'; };
+    state.txs.forEach(move);
+    (state.repeats || []).forEach(move);
+    delete state.envelopes[id];
+    Object.keys(state.rules).forEach((k) => { if (state.rules[k] === id) delete state.rules[k]; });
+    if (state.draft && state.draft.cat === id) state.draft = null;
+    state.cats = state.cats.filter((c) => c.id !== id);
+    NZ.useCats(state.cats);
+  };
 
   // Правила распознавания магазинов: [регулярное выражение, категория]
   NZ.MERCHANT_RULES = [
@@ -97,26 +174,33 @@
       demo: false,
       loans: [],     // рассрочки и кредиты (money.js)
       accounts: [],  // счета, наличные, депозиты (money.js)
+      cats: [],      // свои категории
+      repeats: [],   // ежемесячные операции
       lock: null,    // PIN-код и вход по отпечатку — только на этом устройстве, не синхронизируется
       family: null,  // семейный бюджет: копия с сервера
       sync: null // { cursor, outbox, lastAt, error, clock } — только при входе через сервер
     };
   };
   NZ.load = function () {
+    NZ.useCats([]);
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return NZ.defaultState();
       const s = JSON.parse(raw);
       const d = NZ.defaultState();
-      return Object.assign(d, s, { profile: Object.assign(d.profile, s.profile || {}), auth: Object.assign(d.auth, s.auth || {}) });
+      const st = Object.assign(d, s, { profile: Object.assign(d.profile, s.profile || {}), auth: Object.assign(d.auth, s.auth || {}) });
+      ['cats', 'repeats'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = []; });
+      NZ.useCats(st.cats);
+      return st;
     } catch (e) { return NZ.defaultState(); }
   };
   NZ.save = function (s) {
+    NZ.useCats(s.cats);
     if (NZ.syncTrack) NZ.syncTrack(s); // изменения → очередь синхронизации (sync.js)
     NZ.ext.onSaved.forEach((f) => { try { f(s); } catch (e) { console.warn('onSaved', e); } });
     try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
   };
-  NZ.wipe = function () { try { localStorage.removeItem(KEY); } catch (e) { /* хранилище недоступно */ } };
+  NZ.wipe = function () { NZ.useCats([]); try { localStorage.removeItem(KEY); } catch (e) { /* хранилище недоступно */ } };
   NZ.uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
   NZ.hash = async function (salt, pw) {
@@ -138,8 +222,23 @@
   NZ.spendIn = (txs, a, b) => txs.filter((t) => NZ.isSpend(t) && NZ.inRange(t, a, b));
   NZ.byCat = function (txs) {
     const m = {};
-    txs.forEach((t) => { m[t.cat] = (m[t.cat] || 0) - t.amount; });
+    txs.forEach((t) => { const c = NZ.txCat(t).id; m[c] = (m[c] || 0) - t.amount; });
     return m;
+  };
+
+  /* ---------- Правка операции ----------
+     f: { date, amount, merchant, acc } — любые поля. Исходные дата, сумма и описание остаются в tx.orig:
+     по ним повторная загрузка той же выписки узнаёт исправленную операцию. */
+  NZ.editTx = function (tx, f) {
+    const before = { date: tx.date, amount: tx.amount, raw: tx.raw };
+    const was = JSON.stringify([tx.date, tx.amount, tx.merchant]);
+    if (f.date) tx.date = f.date;
+    if (Number.isFinite(f.amount) && f.amount) tx.amount = f.amount;
+    const name = String(f.merchant == null ? '' : f.merchant).trim();
+    if (name) { tx.merchant = name; if (tx.source === 'manual' || tx.source === 'repeat') tx.raw = name; } // у выписки и уведомления raw — текст банка
+    if (!tx.orig && JSON.stringify([tx.date, tx.amount, tx.merchant]) !== was) tx.orig = before;
+    if (f.acc !== undefined) { if (f.acc) tx.acc = f.acc; else delete tx.acc; }
+    return tx;
   };
 
   // Доли трат по категориям за дни from…to включительно: до 5 крупных, остальное — «rest»
@@ -171,15 +270,111 @@
       const avg = NZ.sum(amts) / amts.length;
       if (amts.some((a) => Math.abs(a - avg) / avg > 0.2)) return;
       const days = g.map((t) => +t.date.slice(8)).sort((a, b) => a - b);
-      out.push({ key: k, merchant: g[g.length - 1].merchant, cat: g[0].cat, amount: Math.round(avg / months.size * (g.length / months.size > 1.5 ? 1 : 1)), perMonth: Math.round(NZ.sum(amts) / months.size), day: days[Math.floor(days.length / 2)], last: g.map((t) => t.date).sort().pop() });
+      out.push({ key: k, merchant: g[g.length - 1].merchant, cat: g[0].cat, amount: Math.round(avg / months.size * (g.length / months.size > 1.5 ? 1 : 1)), perMonth: Math.round(NZ.sum(amts) / months.size), day: days[Math.floor(days.length / 2)], last: g.map((t) => t.date).sort().pop(), rep: g.reduce((a, t) => (t.date >= a.date ? t : a)).source === 'repeat' });
     });
     return out;
+  };
+
+  /* ---------- Ежемесячные операции ----------
+     state.repeats = [{ id, amount (со знаком), merchant, cat, acc, day, start: 'YYYY-MM-DD', skip: ['YYYY-MM'] }]
+     Запись за месяц: id 'rep_<id>_<YYYY-MM>' — одинаковый на всех устройствах, поэтому дублей при синхронизации нет.
+     skip — месяцы, где запись не нужна: её удалили или такая же операция пришла из банка. */
+  const okRep = (r) => !!(r && r.id && r.amount && r.day >= 1 && /^\d{4}-\d\d-\d\d$/.test(r.start || ''));
+  NZ.repeatId = (r, ym) => 'rep_' + r.id + '_' + ym;
+  NZ.repeatDate = (r, ym) => ym + '-' + pad(Math.min(r.day, NZ.daysInMonth(ym)));
+  const skipped = (r, ym) => (r.skip || []).includes(ym);
+  const addSkip = (r, ym) => { if (!skipped(r, ym)) r.skip = (r.skip || []).concat(ym).sort(); };
+  // Та же операция из выписки или уведомления: ±3 дня, та же сумма, та же категория или магазин. t.rep — уже занята другим повтором.
+  const twinOf = (state, r, date) => state.txs.find((t) => (t.source === 'statement' || t.source === 'push') && !t.own && !t.rep && t.amount === r.amount &&
+    Math.abs(NZ.daysBetween(t.date, date)) <= 3 && (t.cat === r.cat || NZ.merchantKey(t.merchant || t.raw) === NZ.merchantKey(r.merchant)));
+
+  // Создать записи, срок которых наступил. Возвращает, сколько всего изменилось (0 — сохранять не нужно).
+  NZ.applyRepeats = function (state, today) {
+    let changed = 0;
+    (state.repeats || []).filter(okRep).forEach((r) => {
+      for (let ym = NZ.ym(r.start); ym <= NZ.ym(today); ym = NZ.addMonths(ym, 1)) {
+        const id = NZ.repeatId(r, ym);
+        const date = NZ.repeatDate(r, ym);
+        const mine = state.txs.find((t) => t.id === id);
+        if (skipped(r, ym)) {
+          // Запись удалили на другом устройстве, а это успело создать свою
+          if (mine) { state.txs = state.txs.filter((t) => t !== mine); changed++; }
+          continue;
+        }
+        if (!mine && (date > today || date < r.start)) continue;
+        if (mine && mine.source !== 'repeat') continue;
+        const twin = twinOf(state, mine || r, mine ? mine.date : date);
+        if (twin) {
+          twin.rep = r.id;
+          if (!twin.acc && (mine || r).acc) twin.acc = (mine || r).acc;
+          twin.cat = (mine || r).cat; twin.confidence = 1;
+          if (mine) state.txs = state.txs.filter((t) => t !== mine);
+          addSkip(r, ym); changed++;
+          continue;
+        }
+        if (mine) continue;
+        const tx = { id, date, amount: r.amount, raw: r.merchant, op: 'manual', cat: r.cat, own: false, merchant: r.merchant, confidence: 1, source: 'repeat', rep: r.id };
+        if (r.acc) tx.acc = r.acc;
+        state.txs.push(tx); changed++;
+        NZ.repFresh.add(id);
+      }
+    });
+    if (changed) state.txs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return changed;
+  };
+  NZ.repFresh = new Set(); // только что созданные записи: sync.js отправляет их так, чтобы не перебить чужую правку
+
+  // Удалённая ежемесячная запись не должна вернуться: месяц — в skip. Вернёт true, если повтор изменился.
+  NZ.skipRepeat = function (state, txId) {
+    const m = /^rep_(.+)_(\d{4}-\d\d)$/.exec(txId || '');
+    const r = m && (state.repeats || []).find((x) => x.id === m[1]);
+    if (!r || skipped(r, m[2])) return false;
+    addSkip(r, m[2]);
+    return true;
+  };
+  NZ.removeTx = function (state, id) {
+    NZ.skipRepeat(state, id);
+    state.txs = state.txs.filter((t) => t.id !== id);
+  };
+  // Удалить загруженную выписку. Месяцы, которые она закрывала вместо повтора, снова открываются.
+  NZ.removeImport = function (state, impId) {
+    state.txs.filter((t) => t.importId === impId && t.rep).forEach((t) => {
+      const r = (state.repeats || []).find((x) => x.id === t.rep);
+      if (r && r.skip) r.skip = r.skip.filter((ym) => Math.abs(NZ.daysBetween(NZ.repeatDate(r, ym), (t.orig || t).date)) > 6);
+    });
+    state.txs = state.txs.filter((t) => t.importId !== impId);
+    state.imports = state.imports.filter((i) => i.id !== impId);
+  };
+
+  // Будущие ежемесячные расходы в [from, to): без уже созданных, пропущенных, пришедших из банка и без рассрочек с тем же платежом
+  NZ.repeatDuesIn = function (state, from, to) {
+    const loans = NZ.loanDuesIn ? NZ.loanDuesIn(state, from, NZ.addDays(to, 3)) : [];
+    const out = [];
+    (state.repeats || []).filter((r) => okRep(r) && r.amount < 0).forEach((r) => {
+      for (let ym = NZ.ym(from); ym <= NZ.ym(to); ym = NZ.addMonths(ym, 1)) {
+        const date = NZ.repeatDate(r, ym);
+        if (date < from || date >= to || date < r.start || skipped(r, ym)) continue;
+        if (state.txs.some((t) => t.id === NZ.repeatId(r, ym)) || twinOf(state, r, date)) continue;
+        if (loans.some((d) => Math.abs(NZ.daysBetween(d.date, date)) <= 3 && Math.abs(d.amount + r.amount) <= d.amount * 0.1 &&
+          (r.cat === 'installments' || NZ.merchantKey(d.loan.name) === NZ.merchantKey(r.merchant)))) continue;
+        out.push({ merchant: r.merchant, cat: r.cat, amount: -r.amount, date, rep: r.id });
+      }
+    });
+    return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+  };
+
+  // Регулярные платежи, найденные по истории, без тех, что пользователь уже ведёт как ежемесячные
+  NZ.recurringOpen = function (state, today) {
+    const reps = (state.repeats || []).filter((r) => okRep(r) && r.amount < 0);
+    const near = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 30 - d) <= 3; }; // 31-е и 1-е — соседние
+    return NZ.recurring(state.txs, today).filter((x) => !x.rep && !reps.some((r) =>
+      NZ.merchantKey(r.merchant) === x.key || (r.cat === x.cat && near(r.day, x.day) && Math.abs(-r.amount - x.perMonth) <= x.perMonth * 0.05)));
   };
 
   // Обязательные платежи, которые ещё будут до конца периода
   NZ.upcoming = function (state, today) {
     const p = NZ.period(today, state.profile.payday);
-    const rec = NZ.recurring(state.txs, today);
+    const rec = NZ.recurringOpen(state, today);
     const list = [];
     const hasLoans = (state.loans || []).length > 0;
     rec.forEach((r) => {
@@ -194,23 +389,26 @@
       list.push({ merchant: r.merchant, cat: r.cat, amount: r.perMonth, date: due });
     });
     if (NZ.loanDuesIn) NZ.loanDuesIn(state, today, p.end).forEach((d) => list.push({ merchant: d.loan.name, cat: 'installments', amount: d.amount, date: d.date, loan: d.loan.id }));
+    NZ.repeatDuesIn(state, today, p.end).forEach((d) => list.push(d));
     return list.sort((a, b) => (a.date < b.date ? -1 : 1));
   };
 
   /* ---------- Цели ---------- */
   NZ.goalContributedIn = (g, a, b) => NZ.sum((g.history || []).filter((h) => h.date >= a && h.date < b), (h) => h.amount);
   NZ.goalStatus = function (g, today) {
-    if (g.saved >= g.target) return { status: 'done', pct: 100, needMonthly: 0, monthsLeft: 0 };
     const created = g.createdAt || today;
     const total = Math.max(1, NZ.daysBetween(created, g.deadline));
     const passed = Math.min(total, Math.max(0, NZ.daysBetween(created, today)));
-    const planned = g.startSaved + (g.target - g.startSaved) * (passed / total);
+    const from = g.startSaved || 0;
+    const planned = Math.round(from + (g.target - from) * (passed / total)); // сколько должно быть накоплено к сегодня
+    const diffSum = Math.round(g.saved - planned);                           // > 0 — впереди плана
+    if (g.saved >= g.target) return { status: 'done', pct: 100, needMonthly: 0, monthsLeft: 0, planned, diffSum };
     const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
     const monthsLeft = Math.max(1, Math.ceil(NZ.daysBetween(today, g.deadline) / 30.4));
     const needMonthly = Math.ceil((g.target - g.saved) / monthsLeft / 1000) * 1000;
-    const diff = (g.saved - planned) / g.target;
+    const diff = diffSum / g.target;
     const status = diff > 0.05 ? 'ahead' : diff < -0.05 ? 'behind' : 'on';
-    return { status, pct, needMonthly, monthsLeft };
+    return { status, pct, needMonthly, monthsLeft, planned, diffSum };
   };
 
   /* ---------- «Сегодня можно потратить» ---------- */
@@ -228,46 +426,11 @@
     const perDay = pool / daysLeft;
     const value = Math.floor((perDay - spentToday) / 10) * 10;
     const leftTotal = pool - spentToday;
-    const base = (income - savings - NZ.sum(NZ.recurring(state.txs, today), (r) => r.perMonth)) / p.days;
+    const base = (income - savings - NZ.sum(NZ.recurringOpen(state, today), (r) => r.perMonth) - NZ.sum((state.repeats || []).filter((r) => okRep(r) && r.amount < 0), (r) => -r.amount)) / p.days;
     return {
       value: Math.max(0, value), raw: value, perDay, pool, leftTotal, income, upcoming, upcomingList: up, savings,
       spentBefore, spentToday, daysLeft, period: p, base: Math.max(1, base),
       overspend: value < 0 ? -value : 0, perDayCut: value < 0 && daysLeft > 1 ? Math.ceil(-value / (daysLeft - 1) / 10) * 10 : 0
-    };
-  };
-
-  /* ---------- Анализ периода: план против факта ---------- */
-  // План = доход минус накопления, равномерно на весь период.
-  // Факт = накопленные траты по дням. Прогноз = нынешний темп до конца периода.
-  // Категории: этот период против прошлого за то же число дней.
-  NZ.analysis = function (state, today) {
-    const p = NZ.period(today, state.profile.payday);
-    const income = state.profile.income || 0;
-    const savings = NZ.sum(state.goals.filter((g) => g.saved < g.target), (g) => g.monthly || 0);
-    const budget = Math.max(0, income - savings);
-    const elapsed = Math.min(p.days, NZ.daysBetween(p.start, today) + 1); // дней прошло, включая сегодня
-    const byDay = {};
-    NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1)).forEach((t) => { byDay[t.date] = (byDay[t.date] || 0) - t.amount; });
-    const actual = [];
-    let cum = 0;
-    for (let i = 0; i < elapsed; i++) { cum += byDay[NZ.addDays(p.start, i)] || 0; actual.push(cum); }
-    const spent = cum;
-    const planToday = budget * (elapsed / p.days);
-    const forecast = elapsed ? (spent / elapsed) * p.days : 0;
-    const prevStart = NZ.addDays(p.start, -p.days);
-    const cur = NZ.byCat(NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1)));
-    const prev = NZ.byCat(NZ.spendIn(state.txs, prevStart, NZ.addDays(prevStart, elapsed)));
-    const hasPrev = state.txs.some((t) => NZ.isSpend(t) && t.date < p.start && t.date >= prevStart);
-    const cats = Object.keys(cur).map((c) => ({ cat: c, sum: cur[c], prev: prev[c] || 0, change: hasPrev && prev[c] ? Math.round((cur[c] / prev[c] - 1) * 100) : null }))
-      .sort((a, b) => b.sum - a.sum);
-    const top = cats.slice(0, 5);
-    const rest = cats.slice(5);
-    if (rest.length) top.push({ cat: 'rest', sum: NZ.sum(rest, (x) => x.sum), prev: NZ.sum(rest, (x) => x.prev), change: null, n: rest.length });
-    return {
-      period: p, budget, income, savings, elapsed, actual, spent, planToday, forecast,
-      diffToday: spent - planToday,           // > 0 — тратим быстрее плана
-      forecastLeft: budget - forecast,        // < 0 — к зарплате будет перерасход
-      cats: top, prevTotal: hasPrev ? NZ.sum(Object.values(prev)) : null
     };
   };
 
@@ -299,7 +462,7 @@
   NZ.envelopes = function (state, today) {
     const p = NZ.period(today, state.profile.payday);
     const spent = NZ.byCat(NZ.spendIn(state.txs, p.start, NZ.addDays(today, 1)));
-    return Object.keys(state.envelopes).map((c) => {
+    return Object.keys(state.envelopes).filter((c) => NZ.cat(c).id === c).map((c) => {
       const lim = state.envelopes[c] || 0;
       const s = spent[c] || 0;
       const ratio = lim ? s / lim : (s ? 2 : 0);

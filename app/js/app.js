@@ -282,6 +282,7 @@
     S.auth = { fails: 0, lockedUntil: 0 }; S.session = true; ui.authErr = {}; ui.authLogin = '';
     ui.route = 'home';
     if (location.hash !== '#home') history.replaceState(null, '', '#home');
+    runRepeats();
     commit();
   }
   function focusFirstError() { const el = document.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }
@@ -372,9 +373,8 @@
 
     const grid = [];
     if (!noData) grid.push(donutCard());
-    if (!noData) grid.push(analysisCard());
     if (!noData) grid.push(calendarCard(s));
-    if (S.profile.notif.pay) grid.push('<section class="card" aria-labelledby="up-h"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (s.upcomingList.length ? '<ul class="list">' + s.upcomingList.map((u) => '<li class="li"><span class="dot" style="background:' + NZ.CATS[u.cat].color + '"></span><span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date)) + ' · ' + esc(t('cat.' + u.cat)) + '</span></span><b>' + M(-u.amount) + '</b></li>').join('') + '</ul>' : '<p class="muted">' + esc(t('home.upNone')) + '</p>') + '</section>');
+    if (S.profile.notif.pay) grid.push('<section class="card" aria-labelledby="up-h"><h2 id="up-h" class="h3">' + esc(t('home.upH')) + '</h2>' + (s.upcomingList.length ? '<ul class="list">' + s.upcomingList.map((u) => '<li class="li"><span class="dot" style="background:' + NZ.cat(u.cat).color + '"></span><span class="grow"><b>' + esc(u.merchant) + '</b><span class="muted small">' + esc(NZ.fmtDate(u.date)) + ' · ' + esc(NZ.catName(u.cat)) + '</span></span><b>' + M(-u.amount) + '</b></li>').join('') + '</ul>' : '<p class="muted">' + esc(t('home.upNone')) + '</p>') + '</section>');
     const tips = S.profile.notif.tips ? NZ.tips(S, td) : [];
     if (tips.length) grid.push('<section class="span-2" aria-labelledby="tips-h"><h2 id="tips-h" class="h3">' + esc(t('home.tipsH')) + '</h2><div class="tips">' + tips.map(tipCard).join('') + '</div></section>');
     EXT.homeCards.forEach((f) => { const h = f(s); if (h) grid.push(h); });
@@ -394,8 +394,8 @@
     const R = 42; const L = 2 * Math.PI * R;
     const gap = b.segs.length > 1 ? 2.5 : 0;
     let at = 0;
-    const name = (g) => (g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat));
-    const color = (g) => (g.cat === 'rest' ? 'var(--line)' : NZ.CATS[g.cat].color);
+    const name = (g) => (g.cat === 'rest' ? t('donut.rest', g.n) : NZ.catName(g.cat));
+    const color = (g) => (g.cat === 'rest' ? 'var(--line)' : NZ.cat(g.cat).color);
     const arcs = b.segs.map((g) => {
       const len = (g.sum / b.total) * L;
       const h = '<circle cx="50" cy="50" r="' + R + '" style="stroke:' + color(g) + '" stroke-dasharray="' + Math.max(0.6, len - gap).toFixed(2) + ' ' + L.toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"></circle>';
@@ -408,57 +408,6 @@
       '<div class="donut"><div class="donut-c"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="donut-t" cx="50" cy="50" r="' + R + '"></circle>' + arcs + '</svg><div class="donut-v"><b class="' + (sum.length > 9 ? 'is-long' : '') + '">' + sum + '</b><span class="small muted">' + esc(t('c.ops', b.count)) + '</span></div></div>' +
       (b.segs.length ? '<ul class="donut-l">' + b.segs.map((g) => '<li><span class="dot" style="background:' + color(g) + '"></span><span class="grow">' + esc(name(g)) + '</span><span class="small muted">' + Math.round((g.sum / b.total) * 100) + '%</span><b>' + M(g.sum) + '</b></li>').join('') + '</ul>'
         : '<p class="muted donut-l">' + esc(t('donut.empty')) + '</p>') + '</div></section>';
-  }
-
-  // Анализ периода: линия плана, накопленные траты, прогноз до зарплаты + категории к прошлому периоду
-  function analysisCard() {
-    const a = NZ.analysis(S, today());
-    const p = a.period;
-    const W = 300; const H = 100;
-    const maxY = Math.max(1, a.budget, a.forecast, a.spent) * 1.06;
-    const X = (i) => (i / p.days) * W;
-    const Y = (v) => H - (v / maxY) * H;
-    const f = (n) => n.toFixed(1);
-    const pts = a.actual.map((v, i) => f(X(i + 1)) + ',' + f(Y(v)));
-    const line = 'M0,' + H + ' L' + pts.join(' L');
-    const lastX = X(a.elapsed); const lastY = Y(a.spent);
-    const over = a.income && a.forecastLeft < 0;
-    const svg = '<svg class="an-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
-      [0.25, 0.5, 0.75].map((k) => '<line class="an-gl" x1="0" x2="' + W + '" y1="' + f(H * k) + '" y2="' + f(H * k) + '"></line>').join('') +
-      '<path class="an-area" d="' + line + ' L' + f(lastX) + ',' + H + ' Z"></path>' +
-      (a.budget ? '<line class="an-plan" x1="0" y1="' + H + '" x2="' + W + '" y2="' + f(Y(a.budget)) + '"></line>' : '') +
-      (a.elapsed < p.days ? '<line class="an-fc' + (over ? ' is-over' : '') + '" x1="' + f(lastX) + '" y1="' + f(lastY) + '" x2="' + W + '" y2="' + f(Y(a.forecast)) + '"></line>' : '') +
-      '<path class="an-line" d="' + line + '"></path>' +
-      '<line class="an-today" x1="' + f(lastX) + '" x2="' + f(lastX) + '" y1="0" y2="' + H + '"></line></svg>';
-    const todayPct = Math.min(100, (a.elapsed / p.days) * 100);
-    const dot = '<span class="an-dot" style="left:' + todayPct.toFixed(1) + '%;top:' + ((lastY / H) * 100).toFixed(1) + '%"></span>';
-    const tag = '<span class="an-tag" style="left:' + Math.min(86, Math.max(14, todayPct)).toFixed(1) + '%">' + esc(t('an.today')) + '</span>';
-
-    let pace = ''; let fc = '';
-    if (a.budget) {
-      const d = a.diffToday;
-      const even = Math.abs(d) < a.budget * 0.02;
-      pace = '<span class="pill ' + (d > 0 && !even ? 'pill-warn' : 'pill-ok') + '">' + esc(even ? t('an.even') : d > 0 ? t('an.ahead', M(d)) : t('an.behind', M(-d))) + '</span>';
-      fc = '<p class="small ' + (over ? 'warn-t' : 'muted') + '">' + esc(over ? t('an.fcOver', M(-a.forecastLeft)) : t('an.fcOk', M(a.forecastLeft))) + '</p>';
-    }
-    const legend = '<div class="an-legend small muted" aria-hidden="true"><span><i class="lg-fact"></i>' + esc(t('an.fact')) + '</span>' + (a.budget ? '<span><i class="lg-plan"></i>' + esc(t('an.plan')) + '</span>' : '') + '<span><i class="lg-fc' + (over ? ' is-over' : '') + '"></i>' + esc(t('an.forecast')) + '</span></div>';
-
-    const maxC = Math.max(1, ...a.cats.map((c) => Math.max(c.sum, c.prev)));
-    const cats = a.cats.map((c, i) => {
-      const name = c.cat === 'rest' ? t('an.rest', c.n) : t('cat.' + c.cat);
-      const color = c.cat === 'rest' ? 'var(--line)' : NZ.CATS[c.cat].color;
-      let ch = '';
-      if (c.change !== null) ch = '<span class="small ' + (c.change > 10 ? 'warn-t' : c.change < -10 ? 'teal' : 'muted') + '">' + (c.change > 0 ? '+' : '') + c.change + '%</span>';
-      else if (a.prevTotal !== null && c.cat !== 'rest' && !c.prev) ch = '<span class="small muted">' + esc(t('an.isNew')) + '</span>';
-      const share = a.spent ? Math.round((c.sum / a.spent) * 100) : 0;
-      return '<li class="an-cat" style="--i:' + i + '"><div class="row-between"><span class="row-gap"><span class="dot" style="background:' + color + '"></span><b>' + esc(name) + '</b><span class="small muted">' + share + '%</span></span><span class="row-gap">' + ch + '<b>' + M(c.sum) + '</b></span></div>' +
-        '<div class="an-bar"><i style="width:' + ((c.sum / maxC) * 100).toFixed(1) + '%;background:' + color + '"></i>' + (c.prev ? '<s style="left:' + ((c.prev / maxC) * 100).toFixed(1) + '%"></s>' : '') + '</div></li>';
-    }).join('');
-
-    return '<section class="card span-2 an' + (ui.animOnce ? '' : ' an-anim') + '" aria-labelledby="an-h"><div class="row-between wrap"><div><h2 id="an-h" class="h3">' + esc(t('an.title')) + '</h2><span class="small muted">' + esc(NZ.fmtDate(p.start) + ' — ' + NZ.fmtDate(NZ.addDays(p.end, -1))) + '</span></div>' + pace + '</div>' +
-      '<div class="an-grid2"><div><div class="an-chart" role="img" aria-label="' + esc(t('an.chart', M(a.spent), M(a.planToday))) + '"><div class="an-clip">' + svg + dot + '</div>' + tag + '</div>' + legend +
-      '<p class="small muted">' + esc(a.budget ? t('an.budget', M(a.budget)) : t('an.noIncome')) + '</p>' + fc + '</div>' +
-      '<div><h3 class="h4">' + esc(t('an.catsH')) + '</h3>' + (a.prevTotal !== null ? '<p class="small muted">' + esc(t('an.vsPrev')) + '</p>' : '') + '<ul class="an-cats">' + cats + '</ul></div></div></section>';
   }
 
   function calendarCard(s) {
@@ -490,10 +439,10 @@
       (ops.length ? '<ul class="list">' + ops.map(txRow).join('') + '</ul>' : '') + '</div></section>';
   }
   function txRow(x) {
-    return '<li><button type="button" class="li li-btn" data-a="openTx" data-v="' + x.id + '"><span class="dot" style="background:' + NZ.CATS[x.cat].color + '"></span><span class="grow"><b>' + esc(x.merchant) + '</b><span class="muted small">' + esc(t('cat.' + x.cat)) + (x.own ? ' · ' + esc(t('st.notSpend')) : '') + (x.confidence < 0.7 && !x.own ? ' · <span class="warn-t">' + esc(t('st.check')) + '</span>' : '') + '</span></span><b class="' + (x.amount > 0 ? 'pos' : '') + '">' + M(x.amount, { sign: true }) + '</b></button></li>';
+    return '<li><button type="button" class="li li-btn" data-a="openTx" data-v="' + x.id + '"><span class="dot" style="background:' + NZ.txCat(x).color + '"></span><span class="grow"><b>' + esc(x.merchant) + '</b><span class="muted small">' + esc(NZ.txCatName(x)) + (x.own ? ' · ' + esc(t('st.notSpend')) : '') + (x.confidence < 0.7 && !x.own ? ' · <span class="warn-t">' + esc(t('st.check')) + '</span>' : '') + '</span></span><b class="' + (x.amount > 0 ? 'pos' : '') + '">' + M(x.amount, { sign: true }) + '</b></button></li>';
   }
   function tipCard(tp) {
-    const C = (c) => t('cat.' + c);
+    const C = (c) => NZ.catName(c);
     let title = ''; let body = '';
     if (tp.kind === 'cafe') { title = t('tip.cafe', tp.n, tp.pct); body = t('tip.cafeB', M(tp.save)); }
     if (tp.kind === 'cafe2') { title = t('tip.cafe2', tp.n); body = t('tip.cafeB', M(tp.save)); }
@@ -523,14 +472,14 @@
     const alloc = NZ.sum(env, (e) => e.limit);
     const head = '<header class="page-head"><h1 class="h2">' + esc(t('env.title')) + '</h1><button type="button" class="btn btn-sm" data-a="envAdd">' + esc(t('env.addCat')) + '</button></header>';
     if (!env.length) return head + '<section class="card empty"><h2 class="h3">' + esc(t('env.emptyT')) + '</h2><p class="muted">' + esc(t('env.emptyS')) + '</p><div class="row-gap wrap"><button type="button" class="btn btn-primary" data-a="envSuggest">' + esc(t('env.suggest')) + '</button><button type="button" class="btn" data-a="envAdd">' + esc(t('env.manual')) + '</button></div></section>';
-    const seg = env.map((e) => '<i style="flex:' + e.limit + ';background:' + NZ.CATS[e.cat].color + '"></i>').join('') + (reserve ? '<i style="flex:' + reserve + ';background:var(--accent)"></i>' : '');
+    const seg = env.map((e) => '<i style="flex:' + e.limit + ';background:' + NZ.cat(e.cat).color + '"></i>').join('') + (reserve ? '<i style="flex:' + reserve + ';background:var(--accent)"></i>' : '');
     const f = ui.envFilter;
     const shown = env.filter((e) => f === 'all' || (f === 'over' ? e.state === 'over' : e.state !== 'over'));
     const tip = NZ.tips(Object.assign({}, S, { dismissed: {} }), td).find((x) => x.kind === 'env');
     return head + '<section class="card"><div class="row-between"><span class="muted">' + esc(t('env.allocated')) + '</span><span class="muted small">' + esc(inc ? t('env.ofIncome', M(inc)) : '') + '</span></div><b class="h2 block">' + M(alloc + reserve) + '</b><div class="segbar" aria-hidden="true">' + seg + '</div>' + (reserve ? '<span class="small teal">' + esc(t('env.auto', M(reserve))) + '</span>' : '') + '</section>' +
       '<div class="seg" role="group">' + ['all', 'over', 'ok'].map((k) => '<button type="button" data-a="envFilter" data-v="' + k + '" aria-pressed="' + (f === k) + '">' + esc(t('env.' + k)) + '</button>').join('') + '</div>' +
-      '<ul class="env-list">' + shown.map((e) => '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '"><span class="env-ic" style="background:' + NZ.CATS[e.cat].color + '" aria-hidden="true">' + esc(t('cat.' + e.cat)[0]) + '</span><span class="grow"><b>' + esc(t('cat.' + e.cat)) + '</b><span class="small muted">' + esc(t('env.meta', M(e.spent), M(e.limit))) + (e.state === 'almost' ? ' · ' + esc(t('env.almost')) : '') + '</span></span><b class="' + (e.state === 'over' ? 'warn-t' : 'teal') + '">' + esc(e.state === 'over' ? t('env.overBy', M(-e.left)) : t('env.left', M(e.left))) + '</b><span class="bar ' + (e.state === 'over' ? 'bar-warn' : '') + '"><i style="width:' + Math.min(100, Math.round(e.ratio * 100)) + '%"></i></span></button></li>').join('') + '</ul>' +
-      (tip ? '<section class="card card-ink"><span class="small teal-l">' + esc(t('env.suggestH')) + '</span><p>' + esc(t('env.move', M(tip.amount), t('cat.' + tip.from), t('cat.' + tip.cat))) + '</p><button type="button" class="btn btn-light btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '');
+      '<ul class="env-list">' + shown.map((e) => '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '"><span class="env-ic" style="background:' + NZ.cat(e.cat).color + '" aria-hidden="true">' + esc(NZ.catName(e.cat)[0]) + '</span><span class="grow"><b>' + esc(NZ.catName(e.cat)) + '</b><span class="small muted">' + esc(t('env.meta', M(e.spent), M(e.limit))) + (e.state === 'almost' ? ' · ' + esc(t('env.almost')) : '') + '</span></span><b class="' + (e.state === 'over' ? 'warn-t' : 'teal') + '">' + esc(e.state === 'over' ? t('env.overBy', M(-e.left)) : t('env.left', M(e.left))) + '</b><span class="bar ' + (e.state === 'over' ? 'bar-warn' : '') + '"><i style="width:' + Math.min(100, Math.round(e.ratio * 100)) + '%"></i></span></button></li>').join('') + '</ul>' +
+      (tip ? '<section class="card card-ink"><span class="small teal-l">' + esc(t('env.suggestH')) + '</span><p>' + esc(t('env.move', M(tip.amount), NZ.catName(tip.from), NZ.catName(tip.cat))) + '</p><button type="button" class="btn btn-light btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '');
   }
 
   /* ================= NUMA ================= */
@@ -682,6 +631,7 @@
     if (!added.length) return 0;
     const before = snapshot();
     S.txs = S.txs.concat(added).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    NZ.applyRepeats(S, today());
     NZ.save(S); render();
     toast(t('push.added', t('c.ops', added.length), added[added.length - 1].bank || 'Kaspi'), restore(before));
     return added.length;
@@ -739,8 +689,23 @@
       else if (m.id !== bootBundle) NZ.onUpdateReady();
     }).catch(() => { /* нет сети — проверим позже */ });
   }
-  NZ.onNativeResume = () => { pullPushes(); if (ui.route === 'statements') render(); };
-  setInterval(() => { if (!document.hidden) pullPushes(); }, 30000);
+  // Ежемесячные операции: создать наступившие. Только когда человек вошёл.
+  let lastDay = today();
+  function runRepeats() {
+    if (!S.account || !S.session) return false;
+    if (!NZ.applyRepeats(S, today())) return false;
+    NZ.save(S);
+    return true;
+  }
+  // Возврат в приложение и смена дня: повторы и «Сегодня можно» пересчитываются
+  function newDayCheck() {
+    const d = today() !== lastDay;
+    lastDay = today();
+    if ((runRepeats() || d) && !ui.sheet) NZ.sync.safeRender(); // открытый лист не трогаем: в нём может быть ввод
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) newDayCheck(); });
+  NZ.onNativeResume = () => { pullPushes(); newDayCheck(); if (ui.route === 'statements') render(); };
+  setInterval(() => { if (!document.hidden) { pullPushes(); if (today() !== lastDay) newDayCheck(); } }, 30000);
 
   async function handleFile(file) {
     ui.importErr = null; ui.importResult = null;
@@ -804,6 +769,7 @@
     const { added, dups } = NZ.mergeTxs(S.txs, parsed.txs);
     added.forEach((x) => { x.importId = id; });
     S.txs = S.txs.concat(added);
+    NZ.applyRepeats(S, today()); // строка выписки заменяет такую же ежемесячную запись
     const dates = parsed.txs.map((x) => x.date).sort();
     if (added.length) S.imports.push({ id, name, bank: parsed.bank || 'Kaspi', count: added.length, from: dates[0], to: dates[dates.length - 1], at: today(), demo: !!demo });
     if (demo) S.demo = true;
@@ -830,7 +796,7 @@
     const q = ui.opsQuery.toLowerCase();
     let list = S.txs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     if (ui.opsReview) list = list.filter((x) => x.confidence < 0.7 && !x.own);
-    if (q) list = list.filter((x) => (x.merchant + ' ' + x.raw + ' ' + t('cat.' + x.cat)).toLowerCase().includes(q));
+    if (q) list = list.filter((x) => (x.merchant + ' ' + x.raw + ' ' + NZ.txCatName(x)).toLowerCase().includes(q));
     const groups = {};
     list.slice(0, 300).forEach((x) => { (groups[x.date] = groups[x.date] || []).push(x); });
     return '<header class="page-head"><h1 class="h2">' + esc(t('st.allOps')) + '</h1></header>' +
@@ -889,7 +855,7 @@
       (EXT.notifCard ? EXT.notifCard() : '<section class="card stack-14"><h2 class="cap small muted">' + esc(t('prof.notif')) + '</h2><div class="row-between"><span id="sw-pay">' + esc(t('prof.nPay')) + '</span>' + sw('pay') + '</div><div class="row-between"><span id="sw-tips">' + esc(t('prof.nTips')) + '</span>' + sw('tips') + '</div><p class="small muted">' + esc(t('prof.notifNote')) + '</p></section>') +
       EXT.profileCards.map((f) => f()).join('') +
       '<section class="card stack-10"><h2 class="cap small muted">' + esc(t('prof.data')) + '</h2><a class="li li-link" href="#ops"><span class="grow">' + esc(t('st.allOps')) + '</span>' + icon('chev', 16) + '</a><a class="li li-link" href="#statements"><span class="grow">' + esc(t('st.hist')) + '</span>' + icon('chev', 16) + '</a>' +
-      '<details><summary class="li li-link">' + esc(t('prof.rules')) + ' · ' + rules.length + '</summary>' + (rules.length ? '<ul class="list">' + rules.map((k) => '<li class="li"><span class="grow">' + esc(k) + ' → ' + esc(t('cat.' + S.rules[k])) + '</span><button type="button" class="icon-btn icon-btn-sm" data-a="ruleDel" data-v="' + esc(k) + '" aria-label="' + esc(t('prof.ruleDel')) + '">' + icon('trash', 16) + '</button></li>').join('') + '</ul>' : '<p class="small muted">' + esc(t('prof.rulesNone')) + '</p>') + '</details>' +
+      '<details><summary class="li li-link">' + esc(t('prof.rules')) + ' · ' + rules.length + '</summary>' + (rules.length ? '<ul class="list">' + rules.map((k) => '<li class="li"><span class="grow">' + esc(k) + ' → ' + esc(NZ.catName(S.rules[k])) + '</span><button type="button" class="icon-btn icon-btn-sm" data-a="ruleDel" data-v="' + esc(k) + '" aria-label="' + esc(t('prof.ruleDel')) + '">' + icon('trash', 16) + '</button></li>').join('') + '</ul>' : '<p class="small muted">' + esc(t('prof.rulesNone')) + '</p>') + '</details>' +
       '<button type="button" class="li li-link" data-a="clearChat"><span class="grow">' + esc(t('prof.clearChat')) + '</span></button></section>' +
       '<button type="button" class="btn btn-lg btn-danger-t" data-a="logout">' + esc(t('prof.logout')) + '</button><a class="link center" href="#delete">' + esc(t('prof.delAcc')) + '</a><button type="button" class="link center" data-a="news">' + esc(t('news.link') + ' ' + NZ.VERSION) + '</button><p class="small muted center">' + esc(t('prof.version')) + '</p>';
   }
@@ -925,7 +891,7 @@
     ];
     const i = Math.min(ui.recapIdx, cards.length - 1);
     const c = cards[i];
-    const bars = i === 1 ? '<ul class="recap-bars">' + st.top.map((x) => '<li><span>' + esc(t('cat.' + x.cat)) + '</span><b>' + H(x.sum) + '</b><i style="width:' + Math.round((x.sum / st.top[0].sum) * 100) + '%"></i></li>').join('') + '</ul>' : '';
+    const bars = i === 1 ? '<ul class="recap-bars">' + st.top.map((x) => '<li><span>' + esc(NZ.catName(x.cat)) + '</span><b>' + H(x.sum) + '</b><i style="width:' + Math.round((x.sum / st.top[0].sum) * 100) + '%"></i></li>').join('') + '</ul>' : '';
     return '<div class="recap r' + i + '"><div class="recap-segs" aria-hidden="true">' + cards.map((_, k) => '<span class="' + (k <= i ? 'on' : '') + '"></span>').join('') + '</div>' +
       '<div class="recap-top"><b>nummaza · ' + esc(mn) + '</b>' + close + '</div>' +
       '<section class="recap-body" aria-live="polite" aria-label="' + esc(t('recap.card', i + 1, cards.length)) + '"><span class="recap-k">' + esc(c[0]) + '</span><h1 class="recap-big">' + esc(c[1]) + '</h1><p class="recap-sub">' + esc(c[2]) + '</p>' + bars + '</section>' +
@@ -978,13 +944,13 @@
     else if (S.envelopes[a.cat] != null) {
       const e = NZ.envelopes(S, today()).find((x) => x.cat === a.cat);
       const left = (e ? e.left : 0) - n;
-      hint = left >= 0 ? t('add.left', t('cat.' + a.cat), M(left)) : '<span class="warn-t">' + esc(t('add.over', t('cat.' + a.cat), M(-left))) + '</span>';
+      hint = left >= 0 ? t('add.left', NZ.catName(a.cat), M(left)) : '<span class="warn-t">' + esc(t('add.over', NZ.catName(a.cat), M(-left))) + '</span>';
     } else hint = t('add.noEnv');
     if (hint.indexOf('<span') !== 0) hint = esc(hint);
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
     return [t('add.title'), '<div class="seg seg-full" role="group">' + ['exp', 'inc'].map((k) => '<button type="button" data-a="addType" data-v="' + k + '" aria-pressed="' + (a.type === k) + '">' + esc(t('add.' + k)) + '</button>').join('') + '</div>' +
       '<div class="amount"><output aria-live="polite" aria-label="' + esc(t('add.amount')) + '" class="' + (a.type === 'inc' ? 'teal' : '') + '">' + (a.type === 'exp' ? '−' : '+') + M(n) + '</output><span class="small">' + hint + '</span></div>' +
-      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="addCat" data-v="' + c + '" aria-pressed="' + (a.cat === c) + '"><i style="background:' + NZ.CATS[c].color + '" aria-hidden="true">' + esc(t('cat.' + c)[0]) + '</i><span>' + esc(t('cat.' + c)) + '</span></button>').join('') + '</div>' +
+      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="addCat" data-v="' + c + '" aria-pressed="' + (a.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
       '<div class="row-gap wrap">' + t('add.methods').map((m, i) => '<button type="button" class="chip-btn" data-a="addMethod" data-v="' + i + '" aria-pressed="' + (a.method === i) + '">' + esc(m) + '</button>').join('') + '</div>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('add.date')) + '</span><input type="date" id="add-date" data-ch="addDate" value="' + a.date + '" max="' + today() + '" min="' + NZ.addDays(today(), -90) + '"></label><label class="field"><span>' + esc(t('add.where')) + '</span><input id="add-where" data-in="addWhere" value="' + esc(a.merchant) + '" placeholder="' + esc(t('add.wherePh')) + '"></label></div>' +
       '<div class="keypad">' + keys.map((k) => '<button type="button" data-a="key" data-v="' + k + '" ' + (k === 'del' ? 'aria-label="' + esc(t('add.erase')) + '"' : '') + '>' + (k === 'del' ? '←' : k) + '</button>').join('') + '</div>' +
@@ -997,7 +963,7 @@
     if (!n) return;
     const before = snapshot();
     const amount = a.type === 'exp' ? -n : n;
-    const merchant = a.merchant.trim() || t('cat.' + a.cat);
+    const merchant = a.merchant.trim() || NZ.catName(a.cat);
     const tx = { id: NZ.uid(), date: a.date, amount, raw: merchant, op: 'manual', cat: a.cat, own: false, merchant, confidence: 1, source: 'manual', method: t('add.methods')[a.method] };
     EXT.addApply.forEach((f) => f(tx, a));
     S.txs.push(tx);
@@ -1013,7 +979,7 @@
     if (!x) return [t('catS.title'), ''];
     const cats = x.amount < 0 ? NZ.EXP_CATS : NZ.INC_CATS;
     return [t('catS.title'), '<div class="li"><span class="grow"><b>' + esc(x.merchant) + '</b><span class="small muted block">' + esc(NZ.fmtDate(x.date) + ' · ' + x.raw) + '</span></span><b>' + M(x.amount, { sign: true }) + '</b></div>' +
-      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="setCat" data-v="' + c + '" aria-pressed="' + (x.cat === c) + '"><i style="background:' + NZ.CATS[c].color + '" aria-hidden="true">' + esc(t('cat.' + c)[0]) + '</i><span>' + esc(t('cat.' + c)) + '</span></button>').join('') + '</div>' +
+      '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="setCat" data-v="' + c + '" aria-pressed="' + (x.cat === c) + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' +
       (x.source !== 'manual' ? '<label class="check"><input type="checkbox" id="tx-always" ' + (ui.sheetData.always === false ? '' : 'checked') + ' data-ch="txAlways"><span>' + esc(t('catS.always', x.merchant)) + '</span></label>' : '') +
       (EXT.txExtras ? EXT.txExtras(x) : '') +
       '<button type="button" class="btn btn-danger-t" data-a="delTx">' + icon('trash', 18) + esc(t('catS.delTx')) + '</button>'];
@@ -1030,13 +996,13 @@
     const months = Math.max(1, new Set(hist.map((x) => NZ.ym(x.date))).size);
     const avg = NZ.sum(hist, (x) => -x.amount) / months;
     const err = ui.sheetData.err;
-    return [t('cat.' + c), '<form class="stack-14" data-form="env"><label class="field"><span>' + esc(t('env.limitL')) + '</span><input id="env-lim" inputmode="numeric" data-autofocus value="' + esc(String(S.envelopes[c] || '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')) + '" aria-invalid="' + !!err + '">' + (avg ? '<span class="hint">' + esc(t('env.limitHint', M(Math.round(avg / 100) * 100))) + '</span>' : '') + (err ? '<span class="err">' + esc(err) + '</span>' : '') + '</label><button class="btn btn-primary" type="submit">' + esc(t('c.save')) + '</button></form>' +
+    return [NZ.catName(c), '<form class="stack-14" data-form="env"><label class="field"><span>' + esc(t('env.limitL')) + '</span><input id="env-lim" inputmode="numeric" data-autofocus value="' + esc(String(S.envelopes[c] || '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')) + '" aria-invalid="' + !!err + '">' + (avg ? '<span class="hint">' + esc(t('env.limitHint', M(Math.round(avg / 100) * 100))) + '</span>' : '') + (err ? '<span class="err">' + esc(err) + '</span>' : '') + '</label><button class="btn btn-primary" type="submit">' + esc(t('c.save')) + '</button></form>' +
       '<h3 class="h4 mt-16">' + esc(t('env.ops')) + '</h3>' + (ops.length ? '<ul class="list">' + ops.slice(0, 20).map(txRow).join('') + '</ul>' : '<p class="muted small">' + esc(t('env.noOps')) + '</p>') +
       '<button type="button" class="btn btn-danger-t" data-a="envRemove" data-v="' + c + '">' + esc(t('env.remove')) + '</button>'];
   }
   function sheetEnvAdd() {
     const free = NZ.EXP_CATS.filter((c) => S.envelopes[c] == null);
-    return [t('env.addCat'), '<div class="cats" role="group">' + free.map((c) => '<button type="button" class="cat" data-a="envPick" data-v="' + c + '"><i style="background:' + NZ.CATS[c].color + '" aria-hidden="true">' + esc(t('cat.' + c)[0]) + '</i><span>' + esc(t('cat.' + c)) + '</span></button>').join('') + '</div>' + (Object.keys(S.envelopes).length ? '' : '<button type="button" class="btn btn-primary" data-a="envSuggest">' + esc(t('env.suggest')) + '</button>')];
+    return [t('env.addCat'), '<div class="cats" role="group">' + free.map((c) => '<button type="button" class="cat" data-a="envPick" data-v="' + c + '"><i style="background:' + NZ.cat(c).color + '" aria-hidden="true">' + esc(NZ.catName(c)[0]) + '</i><span>' + esc(NZ.catName(c)) + '</span></button>').join('') + '</div>' + (Object.keys(S.envelopes).length ? '' : '<button type="button" class="btn btn-primary" data-a="envSuggest">' + esc(t('env.suggest')) + '</button>')];
   }
   function maxLimitFor(cat) {
     const inc = S.profile.income || 0;
@@ -1119,8 +1085,7 @@
     rmDemo() {
       const before = snapshot();
       const ids = S.imports.filter((i) => i.demo).map((i) => i.id);
-      S.txs = S.txs.filter((x) => ids.indexOf(x.importId) < 0);
-      S.imports = S.imports.filter((i) => !i.demo);
+      ids.forEach((id) => NZ.removeImport(S, id));
       S.demo = false; S.chat = []; ui.importResult = null;
       if (!S.txs.length) S.envelopes = {};
       NZ.save(S); render(); toast(t('st.rmDone'), restore(before));
@@ -1147,11 +1112,11 @@
         const k = NZ.merchantKey(x.raw);
         S.rules[k] = cat;
         S.txs.forEach((y) => { if (!y.own && NZ.merchantKey(y.raw) === k && Math.sign(y.amount) === Math.sign(x.amount)) { y.cat = cat; y.confidence = 1; } });
-        msg = t('catS.remembered', x.merchant, t('cat.' + cat));
+        msg = t('catS.remembered', x.merchant, NZ.catName(cat));
       }
       ui.sheet = null; NZ.save(S); render(); toast(msg, restore(before));
     },
-    delTx() { const before = snapshot(); S.txs = S.txs.filter((y) => y.id !== ui.sheetData.id); ui.sheet = null; NZ.save(S); render(); toast(t('catS.delDone'), restore(before)); },
+    delTx() { const before = snapshot(); NZ.removeTx(S, ui.sheetData.id); ui.sheet = null; NZ.save(S); render(); toast(t('catS.delDone'), restore(before)); },
     closeSheet,
     undo() { const f = ui.toast && ui.toast.undo; ui.toast = null; renderToast(); if (f) f(); },
     openAdd,
@@ -1188,7 +1153,7 @@
     opsReview() { ui.opsReview = !ui.opsReview; render(); },
     rmImport(el) {
       const imp = S.imports.find((i) => i.id === el.dataset.v);
-      openSheet('confirm', { title: imp.name, text: t('st.rmConfirm', t('c.ops', imp.count)), yes: t('st.rm'), fn: () => { S.txs = S.txs.filter((x) => x.importId !== imp.id); S.imports = S.imports.filter((i) => i.id !== imp.id); if (!S.imports.length) S.demo = false; ui.importResult = null; NZ.save(S); toast(t('st.rmDone')); } });
+      openSheet('confirm', { title: imp.name, text: t('st.rmConfirm', t('c.ops', imp.count)), yes: t('st.rm'), fn: () => { NZ.removeImport(S, imp.id); if (!S.imports.length) S.demo = false; ui.importResult = null; NZ.save(S); toast(t('st.rmDone')); } });
     },
     confirmYes() { const fn = ui.sheetData.fn; ui.sheet = null; if (fn) fn(); render(); },
     news() { openSheet('news'); },
@@ -1348,6 +1313,7 @@
   };
   if (SERVER() && S.session && S.sync) setTimeout(() => NZ.sync.run(), 300);
   readRoute();
+  runRepeats();
   render();
   pullPushes(); // уведомления, накопленные пока приложение было закрыто
   pullShared();

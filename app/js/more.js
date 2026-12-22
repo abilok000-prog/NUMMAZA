@@ -86,7 +86,7 @@
     accDel(el) {
       const s = S(); const before = app().snapshot();
       s.accounts = s.accounts.filter((a) => a.id !== el.dataset.v);
-      s.txs.forEach((x) => { if (x.acc === el.dataset.v) delete x.acc; });
+      NZ.detachAcc(s, el.dataset.v);
       ui().sheet = null; save(); app().toast(t('acc.deleted'), app().restore(before));
     }
   });
@@ -107,8 +107,8 @@
     const type = d.type || (a ? a.type : 'card');
     if (!a) { a = { id: NZ.uid(), createdAt: NZ.today() }; s.accounts.push(a); }
     // Остаток вводится «на сейчас»: операции до сегодняшнего дня в него уже входят
-    Object.assign(a, { name, type, cur, balance: cur === 'KZT' ? bal - NZ.sum(s.txs.filter((x) => x.acc === a.id && x.date >= NZ.today()), (x) => x.amount) : bal, since: NZ.today() });
-    if (cur !== 'KZT') s.txs.forEach((x) => { if (x.acc === a.id) delete x.acc; });
+    Object.assign(a, { name, type, cur, balance: cur === 'KZT' ? bal - NZ.accFlow(s, a.id, NZ.today()) : bal, since: NZ.today() });
+    if (cur !== 'KZT') NZ.detachAcc(s, a.id);
     ui().sheet = null; save(); app().toast(t('c.saved'), app().restore(before));
   };
 
@@ -407,7 +407,7 @@
         label: t('home.safe'), value: M(st.value), sub: s.profile.income ? t('home.daysLeft', t('c.days', st.daysLeft), M(Math.max(0, st.leftTotal))) : '',
         day: td, safe: Math.round(st.raw), spent: Math.round(b.total), spentLabel: t('donut.spentToday'), fresh: t('donut.fresh'), empty: t('donut.empty'), open: t('donut.open'),
         next: st.daysLeft > 1 ? Math.max(0, Math.floor(st.leftTotal / (st.daysLeft - 1) / 10) * 10) : -1, nextDay: NZ.addDays(td, 1),
-        segs: b.segs.map((g) => ({ c: g.cat === 'rest' ? '#8A939E' : NZ.CATS[g.cat].color, v: Math.round(g.sum), n: g.cat === 'rest' ? t('an.rest', g.n) : t('cat.' + g.cat) }))
+        segs: b.segs.map((g) => ({ c: g.cat === 'rest' ? '#8A8F98' : NZ.cat(g.cat).color, v: Math.round(g.sum), n: g.cat === 'rest' ? t('donut.rest', g.n) : NZ.catName(g.cat) }))
       }));
     } catch (e) { /* старый APK */ }
   }
@@ -416,7 +416,7 @@
     if (!s.account || !s.session || !s.profile.onboarded) return;
     const now = NZ.envelopes(s, NZ.today());
     if (envBefore && (s.profile.notif || {}).env !== false) {
-      NZ.envCrossings(envBefore, now).forEach((c) => notifyNow(t('rem.envT'), t(c.over ? 'rem.envOver' : 'rem.envB', t('cat.' + c.cat), c.pct)));
+      NZ.envCrossings(envBefore, now).forEach((c) => notifyNow(t('rem.envT'), t(c.over ? 'rem.envOver' : 'rem.envB', NZ.catName(c.cat), c.pct)));
     }
     envBefore = now;
     planReminders(false);
@@ -525,7 +525,14 @@
   /* ================= СЕМЕЙНЫЙ БЮДЖЕТ ================= */
   const FAM_DAYS = 120;
   let famSent = null; let famTimer = null; let famBusy = false;
-  const famMine = (s) => s.txs.filter((x) => x.fam && x.date >= NZ.addDays(NZ.today(), -FAM_DAYS + 1)).map((x) => ({ id: x.id, date: x.date, amount: x.amount, cat: x.cat, merchant: x.merchant || '' }));
+  const famMine = (s) => s.txs.filter((x) => x.fam && x.date >= NZ.addDays(NZ.today(), -FAM_DAYS + 1)).map((x) => {
+    const c = NZ.txCat(x);
+    const r = { id: x.id, date: x.date, amount: x.amount, cat: c.id, merchant: x.merchant || '' };
+    if (c.custom) r.catName = c.name.slice(0, 40); // у остальных в семье такой категории нет
+    return r;
+  });
+  const famCat = (r) => NZ.cat(r.cat, r.amount > 0 ? 'inc' : 'exp');
+  const famCatName = (r) => r.catName || NZ.catName(r.cat, r.amount > 0 ? 'inc' : 'exp');
   async function famLoad(push) {
     if (!serverOn() || famBusy) return;
     famBusy = true;
@@ -574,7 +581,7 @@
     const lim = f.family.limit;
     const pct = lim ? Math.min(100, Math.round((st.total / lim) * 100)) : 0;
     const name = (id) => { const m = f.members.find((x) => x.id === id); return m ? m.name : '—'; };
-    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li"><span class="dot" style="background:' + (NZ.CATS[r.cat] ? NZ.CATS[r.cat].color : 'var(--line)') + '"></span><span class="grow"><b>' + esc(r.merchant || t('cat.' + r.cat)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
+    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li"><span class="dot" style="background:' + famCat(r).color + '"></span><span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
     return head +
       '<section class="card card-ink stack-6"><span class="small teal-l">' + esc(f.family.name + ' · ' + NZ.monthName(NZ.ym(NZ.today()))) + '</span><b class="h1">' + M(st.total) + '</b>' +
       (lim ? '<div class="bar bar-light"><i style="width:' + pct + '%"></i></div><span class="small">' + esc(st.total > lim ? t('fam.over', M(st.total - lim)) : t('fam.left', M(lim - st.total), M(lim))) + '</span>' : '<span class="small">' + esc(t('fam.noLimit')) + '</span>') + '</section>' +
