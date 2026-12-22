@@ -19,32 +19,9 @@
     thinking: false, recapIdx: 0, hideSums: true, add: null, opsQuery: '', opsReview: false, onbErr: null, returnFocus: null
   };
 
-  /* ---------- Иконки (контурные SVG) ---------- */
-  const IC = {
-    home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z',
-    env: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 7l9 6 9-6',
-    numa: 'M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z',
-    mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7',
-    goal: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z',
-    upload: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4',
-    plus: 'M12 5v14M5 12h14',
-    close: 'M6 6l12 12M18 6L6 18',
-    back: 'M15 6l-6 6 6 6',
-    chev: 'M9 6l6 6-6 6',
-    moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
-    sun: 'M12 7a5 5 0 100 10 5 5 0 000-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
-    lock: 'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4',
-    file: 'M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6',
-    send: 'M5 12h14M13 6l6 6-6 6',
-    share: 'M12 3v13M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6',
-    check: 'M5 12l5 5 9-10',
-    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
-    search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5',
-    wifi: 'M2 2l20 20M8.5 16.5a5 5 0 017 0M5 13a10 10 0 015.2-2.8M19 13a10 10 0 00-2.3-1.7M12 20h.01'
-  };
-  const icon = (n, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"></path></svg>';
-  const logo = (s) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0B6E64"></rect><path d="M10 26V10l16 16V10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+  /* ---------- Иконки: единый набор NZ.ICONS (icons.js) ---------- */
+  const icon = (n, s) => NZ.icon(n, s);
+  const logo = (s) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" style="fill:var(--accent)"></rect><path d="M10 26V10l16 16V10" fill="none" style="stroke:var(--on-accent)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 
   /* ---------- Язык и тема ---------- */
   function applyPrefs() {
@@ -53,9 +30,22 @@
     const th = S.profile.theme;
     if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-app-theme', th);
     else document.documentElement.removeAttribute('data-app-theme');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark() ? '#0F1514' : '#F4F5F7');
+    paintBars();
   }
+  // Полоса статуса и нижняя системная полоса — в цвет фона темы (--bg), значки читаемые
+  let barsKey = '';
+  function paintBars() {
+    const dark = isDark();
+    const hex = dark ? '#000000' : '#F5F5F7';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', hex);
+    const n = window.NummazaNative;
+    if (barsKey === hex || !n || typeof n.setBars !== 'function') return;
+    barsKey = hex;
+    try { n.setBars(hex, dark); } catch (e) { /* старый APK */ }
+  }
+  // Слабый телефон: размытие тормозит прокрутку — плавающие слои становятся сплошными
+  if (navigator.deviceMemory <= 3 || (/Android/.test(navigator.userAgent) && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add('no-glass');
   const isDark = () => S.profile.theme === 'dark' || (S.profile.theme !== 'light' && ((document.documentElement.getAttribute('data-theme') === 'dark') || (!document.documentElement.getAttribute('data-theme') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)));
   const langSwitch = () => '<div class="seg seg-sm" role="group" aria-label="' + esc(t('c.lang')) + '">' + [['RU', 'ru'], ['ҚАЗ', 'kk'], ['EN', 'en']].map(([l, k]) => '<button type="button" data-a="lang" data-v="' + k + '" aria-pressed="' + (NZ.lang === k) + '">' + l + '</button>').join('') + '</div>';
   const themeBtn = () => '<button type="button" class="icon-btn" data-a="themeToggle" aria-label="' + esc(isDark() ? t('c.toLight') : t('c.toDark')) + '">' + icon(isDark() ? 'sun' : 'moon') + '</button>';
@@ -81,8 +71,86 @@
 
   /* ---------- Маршруты ---------- */
   const ROUTES = ['home', 'envelopes', 'numa', 'statements', 'goals', 'profile', 'recap', 'delete', 'ops'];
-  function readRoute() { const h = (location.hash || '').replace('#', ''); ui.route = ROUTES.includes(h) || EXT.views[h] ? h : 'home'; }
-  function go(r) { if (location.hash !== '#' + r) location.hash = r; else { ui.route = r; render(); } }
+  const TABS = [['home', 'house'], ['envelopes', 'env'], ['numa', 'chat'], ['goals', 'flag'], ['ops', 'list']];
+  const PARENT = { statements: 'ops', wallet: 'profile', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
+  const parentOf = (r) => PARENT[r] || 'home';
+  const hashRoute = () => { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) || EXT.views[h] ? h : 'home'; };
+  const readRoute = () => { ui.route = hashRoute(); };
+
+  /* История. В каждой записи браузера лежит {i — номер, r — экран, sheet — запись открытого листа,
+     d — сколько шагов до прошлого экрана (0 — его нет), p — какой он, k и pk — ключи прокрутки}.
+     Открыли лист — добавили запись, поэтому системное «назад» закрывает лист, а не экран. Закрыли крестиком —
+     запись остаётся запасной: её займёт следующий лист или экран, а «назад» её пропустит. */
+  let cur = { nz: 1, i: 0, r: 'home', d: 0, p: null, k: 0, pk: null };
+  let histOk = true; // страница без адреса (srcdoc) не умеет pushState — тогда просто #hash
+  const scrolls = {};
+  function setHist(method, st, hash) {
+    if (!histOk) return false;
+    try { history[method](st, '', hash); cur = st; return true; } catch (e) { histOk = false; return false; }
+  }
+  const nextScreen = (r, i) => ({ nz: 1, i, r, d: cur.sheet ? (cur.d || 0) + 1 : 1, p: cur.r, k: i, pk: cur.k });
+  function startHist() {
+    readRoute();
+    const st = history.state;
+    if (st && st.nz && st.r === ui.route) cur = st; else setHist('replaceState', Object.assign({}, cur, { r: ui.route }));
+    try { history.scrollRestoration = 'manual'; } catch (e) { /* старый браузер */ }
+  }
+  function enter(r, back) {
+    ui.route = r; ui.sheet = null;
+    if (NZ.back) NZ.back.reset();
+    if (!S.session || !S.account) return;
+    render();
+    window.scrollTo(0, back ? scrolls[cur.k] || 0 : 0);
+  }
+  function go(r) {
+    if (r === ui.route) { render(); return; }
+    scrolls[cur.k] = window.scrollY;
+    // Запись закрытого листа занимаем новым экраном — лишнего шага в истории нет
+    const ok = cur.sheet ? setHist('replaceState', { nz: 1, i: cur.i, r, d: 1, p: cur.r, k: cur.i, pk: cur.k }, '#' + r) : setHist('pushState', nextScreen(r, cur.i + 1), '#' + r);
+    if (ok) enter(r); else location.hash = r;
+  }
+  // Ровно один экран назад
+  function goBack() {
+    if (cur.d && histOk) { history.go(-cur.d); return; }
+    const r = parentOf(ui.route);
+    if (r === ui.route) return;
+    if (setHist('replaceState', { nz: 1, i: cur.i, r, d: 0, p: null, k: cur.i, pk: null }, '#' + r)) enter(r); else location.hash = r;
+  }
+  function onNav() {
+    const h = hashRoute();
+    if (!histOk) { if (h !== ui.route || ui.sheet) enter(h); return; }
+    let st = history.state;
+    if (st && st.nz && st.i === cur.i) return; // эту запись уже показали (popstate и hashchange приходят парой)
+    if (NZ.back) NZ.back.reset();
+    scrolls[cur.k] = window.scrollY;
+    if (!st || !st.nz) { // адрес сменили напрямую: ссылка, location.hash
+      st = h === cur.r ? Object.assign({}, cur, { i: cur.i + 1, sheet: 1, d: cur.d ? cur.d + 1 : 0 }) : nextScreen(h, cur.i + 1);
+      setHist('replaceState', st);
+      enter(h);
+      return;
+    }
+    const prev = cur; cur = st;
+    const same = prev.sheet && st.i === prev.i - 1 && st.r === prev.r;
+    if (same && ui.sheet) { closeSheet(); return; }
+    if (same) { history.back(); return; } // лист уже закрыт — этот шаг для человека пустой
+    enter(st.r, st.i < prev.i);
+  }
+  const inApp = () => !!(S.account && S.session && S.profile.onboarded && !(EXT.lock && EXT.lock.active()));
+  // Системная кнопка «назад» на Android: true — обработали сами, false — можно выходить из приложения
+  function onBack() {
+    if (ui.sheet) { closeSheet(); return true; }
+    if (S.account && S.session && !S.profile.onboarded && S.profile.onbStep) { A.onbBack(); return true; }
+    if (!inApp() || ui.route === 'home') return false;
+    goBack();
+    return true;
+  }
+  // Для свайпа (back.js): прошлый экран строкой HTML и его прокрутка
+  function prevScreen() {
+    const r = cur.d ? cur.p : parentOf(ui.route);
+    const now = ui.route;
+    try { ui.route = r; return { html: screenHtml(), y: cur.d ? scrolls[cur.pk] || 0 : 0 }; } catch (e) { return null; } finally { ui.route = now; }
+  }
+  const canSwipeBack = () => inApp() && ui.route !== 'home' && !ui.sheet;
 
   /* ---------- Главный рендер ---------- */
   // Защита от повторного входа: замена innerHTML снимает фокус с поля, и его событие change может вызвать render() внутри render()
@@ -100,9 +168,7 @@
     if (!S.account || !S.session) html = viewAuth();
     else if (EXT.lock && EXT.lock.active()) html = EXT.lock.view();
     else if (!S.profile.onboarded) html = viewOnboarding();
-    else if (ui.route === 'recap') html = viewRecap();
-    else if (ui.route === 'delete') html = viewDelete();
-    else html = shell();
+    else html = screenHtml();
     app.innerHTML = (navigator.onLine === false ? '<div class="offline" role="status">' + icon('wifi', 16) + esc(t('c.offline')) + '</div>' : '') + html;
     renderSheet();
     renderToast();
@@ -110,6 +176,8 @@
     if (ui.route === 'numa') { const log = document.getElementById('chatlog'); if (log) log.scrollTop = log.scrollHeight; }
     if (!ui.animOnce && S.account && S.session && S.profile.onboarded && ui.route === 'home') { ui.animOnce = true; introAnim(); }
   }
+
+  const screenHtml = () => (ui.route === 'recap' ? viewRecap() : ui.route === 'delete' ? viewDelete() : shell());
 
   /* ---------- Заставка и анимация входа ---------- */
   // Заставка при открытии приложения: рисуется логотип, затем экран плавно растворяется.
@@ -123,7 +191,7 @@
     const el = document.createElement('div');
     el.id = 'splash';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<svg class="sp-logo" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#fff" fill-opacity=".14"></rect><path pathLength="1" d="M10 26V10l16 16V10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="sp-name">nummaza</span>';
+    el.innerHTML = '<svg class="sp-logo" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" style="fill:var(--accent)"></rect><path pathLength="1" d="M10 26V10l16 16V10" fill="none" style="stroke:var(--on-accent)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="sp-name">nummaza</span>';
     document.body.appendChild(el);
     introDelay = 950;
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); introDelay = 0; }, introDelay);
@@ -156,11 +224,14 @@
   }
 
   function shell() {
-    const tabs = [['home', 'home'], ['envelopes', 'env'], ['numa', 'numa'], ['goals', 'goal'], ['statements', 'upload']];
-    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + tabs.map(([r, i]) => '<a href="#' + r + '" ' + (ui.route === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + '<span class="ava ava-sm" aria-hidden="true">' + esc((S.account.name || '?')[0].toUpperCase()) + '</span><span>' + esc(t('nav.profile')) + '</span></a></nav>';
-    const fab = ['home', 'envelopes', 'goals', 'wallet', 'family'].includes(ui.route) ? '<button type="button" class="fab" data-a="openAdd" aria-label="' + esc(t('nav.add')) + '">' + icon('plus', 26) + '</button>' : '';
+    const tab = ui.route === 'statements' ? 'ops' : ui.route; // выписки живут внутри «Операций»
+    const nav = '<nav class="tabbar" aria-label="' + esc(t('c.menu')) + '">' + '<a class="brand" href="#home">' + logo(30) + '<span>nummaza</span></a>' + TABS.map(([r, i]) => '<a href="#' + r + '" ' + (tab === r ? 'aria-current="page"' : '') + '>' + icon(i, 22) + '<span>' + esc(t('nav.' + r)) + '</span></a>').join('') + '<a class="side-only" href="#profile" ' + (ui.route === 'profile' ? 'aria-current="page"' : '') + '>' + '<span class="ava ava-sm" aria-hidden="true">' + esc((S.account.name || '?')[0].toUpperCase()) + '</span><span>' + esc(t('nav.profile')) + '</span></a></nav>';
+    const fab = ['home', 'envelopes', 'ops', 'wallet', 'family'].includes(ui.route) ? '<button type="button" class="fab" data-a="openAdd" aria-label="' + esc(t('nav.add')) + '">' + icon('plus', 26) + '</button>' : '';
     const views = { home: viewHome, envelopes: viewEnvelopes, numa: viewNuma, statements: viewStatements, goals: viewGoals, profile: viewProfile, ops: viewOps };
-    return '<div class="layout">' + nav + '<main class="main" id="main">' + (views[ui.route] || EXT.views[ui.route])() + '</main>' + fab + '</div>';
+    let html = (views[ui.route] || EXT.views[ui.route])();
+    // Вложенным экранам ставим «назад» в шапку здесь, одинаково для всех
+    if (['statements', 'wallet', 'family', 'profile'].includes(ui.route)) html = html.replace('<header class="page-head">', '<header class="page-head"><button type="button" class="icon-btn back-btn" data-a="back" aria-label="' + esc(t('c.back')) + '">' + icon('back', 22) + '</button>');
+    return '<div class="layout">' + nav + '<main class="main" id="main">' + html + '</main>' + fab + '</div>';
   }
 
   /* ================= ВХОД / РЕГИСТРАЦИЯ ================= */
@@ -352,7 +423,7 @@
     if (S.demo) parts.push('<div class="banner"><span>' + esc(t('home.demo')) + '</span><button type="button" class="link" data-a="rmDemo">' + esc(t('home.demoRm')) + '</button></div>');
     const prevYm = NZ.addMonths(NZ.ym(td), -1);
     const ms = NZ.monthStats(S, prevYm);
-    if (ms.count >= 10 && !S.dismissed['recap:' + prevYm]) parts.push('<div class="banner banner-teal"><span>' + esc(t('home.recap', NZ.monthName(prevYm))) + '</span><span class="row-gap"><a class="btn btn-sm btn-on-teal" href="#recap" data-a="openRecap" data-v="' + prevYm + '">' + esc(t('home.recapOpen')) + '</a><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="recap:' + prevYm + '" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>');
+    if (ms.count >= 10 && !S.dismissed['recap:' + prevYm]) parts.push('<div class="banner banner-ink"><span>' + esc(t('home.recap', NZ.monthName(prevYm))) + '</span><span class="row-gap"><a class="btn btn-sm btn-on-ink" href="#recap" data-a="openRecap" data-v="' + prevYm + '">' + esc(t('home.recapOpen')) + '</a><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="recap:' + prevYm + '" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>');
 
     const noData = !S.txs.length;
     // Карточка «Сегодня можно»
@@ -364,7 +435,7 @@
       '<span class="safe-how">' + esc(t('home.how')) + ' ' + icon('chev', 14) + '</span></button>' + formula +
       '<div class="safe-mini"><div><span>' + esc(t('home.spent')) + '</span><b>' + M(NZ.sum(NZ.spendIn(S.txs, s.period.start, NZ.addDays(td, 1)), (x) => -x.amount)) + '</b></div><div><span>' + esc(t('home.toGoals')) + '</span><b>' + M(s.savings) + '</b></div></div></section>');
 
-    parts.push('<a class="ask" href="#numa">' + icon('numa') + '<span>' + esc(t('home.ask')) + '</span></a>');
+    parts.push('<a class="ask" href="#numa">' + icon('chat') + '<span>' + esc(t('home.ask')) + '</span></a>');
 
     if (noData) {
       parts.push('<section class="card empty"><h2 class="h3">' + esc(t('home.emptyT')) + '</h2><p class="muted">' + esc(t('home.emptyS')) + '</p><div class="row-gap wrap"><a class="btn btn-primary" href="#statements">' + icon('upload', 18) + esc(t('home.loadSt')) + '</a><button type="button" class="btn" data-a="openAdd">' + icon('plus', 18) + esc(t('home.addFirst')) + '</button></div></section>');
@@ -448,7 +519,7 @@
       const name = c.cat === 'rest' ? t('an.rest', c.n) : t('cat.' + c.cat);
       const color = c.cat === 'rest' ? 'var(--line)' : NZ.CATS[c.cat].color;
       let ch = '';
-      if (c.change !== null) ch = '<span class="small ' + (c.change > 10 ? 'warn-t' : c.change < -10 ? 'teal' : 'muted') + '">' + (c.change > 0 ? '+' : '') + c.change + '%</span>';
+      if (c.change !== null) ch = '<span class="small ' + (c.change > 10 ? 'warn-t' : c.change < -10 ? 'pos' : 'muted') + '">' + (c.change > 0 ? '+' : '') + c.change + '%</span>';
       else if (a.prevTotal !== null && c.cat !== 'rest' && !c.prev) ch = '<span class="small muted">' + esc(t('an.isNew')) + '</span>';
       const share = a.spent ? Math.round((c.sum / a.spent) * 100) : 0;
       return '<li class="an-cat" style="--i:' + i + '"><div class="row-between"><span class="row-gap"><span class="dot" style="background:' + color + '"></span><b>' + esc(name) + '</b><span class="small muted">' + share + '%</span></span><span class="row-gap">' + ch + '<b>' + M(c.sum) + '</b></span></div>' +
@@ -502,7 +573,7 @@
     if (tp.kind === 'weekday') { title = t('tip.weekday', t('wdPlural')[tp.day], tp.pct); body = t('tip.weekdayB'); }
     if (tp.kind === 'env') { title = t('tip.env', C(tp.cat), M(tp.by)); body = t('tip.envB', M(tp.amount), C(tp.from)); }
     const actKey = tp.action.indexOf('numa:') === 0 ? tp.action.slice(5) : tp.action;
-    return '<article class="tip"><h3 class="h4">' + esc(title) + '</h3><p class="muted small">' + esc(body) + '</p><div class="tip-foot"><span class="small muted">' + esc(t('home.saveL')) + '</span><b class="teal">' + (tp.save ? '≈ ' + M(tp.save) : esc(t('tip.noSave'))) + '</b></div><div class="row-gap"><button type="button" class="btn btn-sm btn-primary" data-a="tipAct" data-v="' + tp.id + '">' + esc(t('tip.act.' + actKey)) + '</button><button type="button" class="link small" data-a="tipHide" data-v="' + tp.id + '">' + esc(t('tip.hide')) + '</button></div></article>';
+    return '<article class="tip"><h3 class="h4">' + esc(title) + '</h3><p class="muted small">' + esc(body) + '</p><div class="tip-foot"><span class="small muted">' + esc(t('home.saveL')) + '</span><b class="strong">' + (tp.save ? '≈ ' + M(tp.save) : esc(t('tip.noSave'))) + '</b></div><div class="row-gap"><button type="button" class="btn btn-sm btn-primary" data-a="tipAct" data-v="' + tp.id + '">' + esc(t('tip.act.' + actKey)) + '</button><button type="button" class="link small" data-a="tipHide" data-v="' + tp.id + '">' + esc(t('tip.hide')) + '</button></div></article>';
   }
   function goalsStrip() {
     const gs = S.goals.filter((g) => g.saved < g.target);
@@ -527,16 +598,16 @@
     const f = ui.envFilter;
     const shown = env.filter((e) => f === 'all' || (f === 'over' ? e.state === 'over' : e.state !== 'over'));
     const tip = NZ.tips(Object.assign({}, S, { dismissed: {} }), td).find((x) => x.kind === 'env');
-    return head + '<section class="card"><div class="row-between"><span class="muted">' + esc(t('env.allocated')) + '</span><span class="muted small">' + esc(inc ? t('env.ofIncome', M(inc)) : '') + '</span></div><b class="h2 block">' + M(alloc + reserve) + '</b><div class="segbar" aria-hidden="true">' + seg + '</div>' + (reserve ? '<span class="small teal">' + esc(t('env.auto', M(reserve))) + '</span>' : '') + '</section>' +
+    return head + '<section class="card"><div class="row-between"><span class="muted">' + esc(t('env.allocated')) + '</span><span class="muted small">' + esc(inc ? t('env.ofIncome', M(inc)) : '') + '</span></div><b class="h2 block">' + M(alloc + reserve) + '</b><div class="segbar" aria-hidden="true">' + seg + '</div>' + (reserve ? '<span class="small muted">' + esc(t('env.auto', M(reserve))) + '</span>' : '') + '</section>' +
       '<div class="seg" role="group">' + ['all', 'over', 'ok'].map((k) => '<button type="button" data-a="envFilter" data-v="' + k + '" aria-pressed="' + (f === k) + '">' + esc(t('env.' + k)) + '</button>').join('') + '</div>' +
-      '<ul class="env-list">' + shown.map((e) => '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '"><span class="env-ic" style="background:' + NZ.CATS[e.cat].color + '" aria-hidden="true">' + esc(t('cat.' + e.cat)[0]) + '</span><span class="grow"><b>' + esc(t('cat.' + e.cat)) + '</b><span class="small muted">' + esc(t('env.meta', M(e.spent), M(e.limit))) + (e.state === 'almost' ? ' · ' + esc(t('env.almost')) : '') + '</span></span><b class="' + (e.state === 'over' ? 'warn-t' : 'teal') + '">' + esc(e.state === 'over' ? t('env.overBy', M(-e.left)) : t('env.left', M(e.left))) + '</b><span class="bar ' + (e.state === 'over' ? 'bar-warn' : '') + '"><i style="width:' + Math.min(100, Math.round(e.ratio * 100)) + '%"></i></span></button></li>').join('') + '</ul>' +
-      (tip ? '<section class="card card-ink"><span class="small teal-l">' + esc(t('env.suggestH')) + '</span><p>' + esc(t('env.move', M(tip.amount), t('cat.' + tip.from), t('cat.' + tip.cat))) + '</p><button type="button" class="btn btn-light btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '');
+      '<ul class="env-list">' + shown.map((e) => '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '"><span class="env-ic" style="background:' + NZ.CATS[e.cat].color + '" aria-hidden="true">' + esc(t('cat.' + e.cat)[0]) + '</span><span class="grow"><b>' + esc(t('cat.' + e.cat)) + '</b><span class="small muted">' + esc(t('env.meta', M(e.spent), M(e.limit))) + (e.state === 'almost' ? ' · ' + esc(t('env.almost')) : '') + '</span></span><b class="' + (e.state === 'over' ? 'neg' : 'pos') + '">' + esc(e.state === 'over' ? t('env.overBy', M(-e.left)) : t('env.left', M(e.left))) + '</b><span class="bar ' + (e.state === 'over' ? 'bar-warn' : '') + '"><i style="width:' + Math.min(100, Math.round(e.ratio * 100)) + '%"></i></span></button></li>').join('') + '</ul>' +
+      (tip ? '<section class="card card-ink"><span class="small">' + esc(t('env.suggestH')) + '</span><p>' + esc(t('env.move', M(tip.amount), t('cat.' + tip.from), t('cat.' + tip.cat))) + '</p><button type="button" class="btn btn-light btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '');
   }
 
   /* ================= NUMA ================= */
   function viewNuma() {
     const msgs = S.chat.length ? S.chat : [{ role: 'numa', ans: { lead: t('numa.hello'), facts: [], next: '' } }];
-    return '<div class="chat"><header class="page-head"><div class="row-gap"><span class="numa-ava" aria-hidden="true">' + icon('numa') + '</span><div><h1 class="h3">Numa</h1><span class="small muted">' + esc(t('numa.knows', t('c.ops', S.txs.length))) + '</span></div></div>' + (S.chat.length ? '<button type="button" class="link small" data-a="clearChat">' + esc(t('numa.clear')) + '</button>' : '') + '</header>' +
+    return '<div class="chat"><header class="page-head"><div class="row-gap"><span class="numa-ava" aria-hidden="true">' + icon('chat') + '</span><div><h1 class="h3">Numa</h1><span class="small muted">' + esc(t('numa.knows', t('c.ops', S.txs.length))) + '</span></div></div>' + (S.chat.length ? '<button type="button" class="link small" data-a="clearChat">' + esc(t('numa.clear')) + '</button>' : '') + '</header>' +
       '<div class="chat-log" id="chatlog" aria-live="polite">' + msgs.map((m, i) => m.role === 'user' ? '<div class="msg msg-u">' + esc(m.text) + '</div>' : ansHtml(m.ans, i)).join('') + (ui.thinking ? '<div class="msg msg-n thinking">' + esc(t('numa.thinking')) + '</div>' : '') + '</div>' +
       '<div class="chips" role="group" aria-label="' + esc(t('numa.try')) + '">' + t('numa.chips').map((c, i) => '<button type="button" class="chip-btn" data-a="ask" data-v="' + i + '">' + esc(c) + '</button>').join('') + '</div>' +
       '<form class="chat-form" data-form="chat"><label for="q" class="sr">' + esc(t('numa.ph')) + '</label><input id="q" name="q" autocomplete="off" placeholder="' + esc(ui.listening ? t('numa.listening') : t('numa.ph')) + '">' +
@@ -621,7 +692,7 @@
     if (ui.importErr) out += '<p class="err-box" role="alert">' + esc(ui.importErr) + '</p>';
     if (ui.importResult && !onb) {
       const r = ui.importResult;
-      out += '<section class="card"><div class="row-gap">' + icon('file', 22) + '<div class="grow"><b>' + esc(r.name) + '</b><span class="small muted block">' + esc((r.bank || '') + ' · ' + NZ.fmtDate(r.from) + ' — ' + NZ.fmtDate(r.to)) + '</span></div><span class="teal small"><b>' + esc(t('c.done')) + '</b></span></div><div class="grid-3 mt-12">' +
+      out += '<section class="card"><div class="row-gap">' + icon('file', 22) + '<div class="grow"><b>' + esc(r.name) + '</b><span class="small muted block">' + esc((r.bank || '') + ' · ' + NZ.fmtDate(r.from) + ' — ' + NZ.fmtDate(r.to)) + '</span></div><span class="pos small"><b>' + esc(t('c.done')) + '</b></span></div><div class="grid-3 mt-12">' +
         [r.count, r.cats, r.rec].map((v, i) => '<div class="stat"><b>' + v + '</b><span class="small muted">' + esc(t('st.stats')[i]) + '</span></div>').join('') + '</div>' +
         (r.dups ? '<p class="small muted">' + esc(t('st.dups', r.dups)) + '</p>' : '') +
         (r.review ? '<div class="row-between banner"><span>' + esc(t('st.review', r.review)) + '</span><a class="btn btn-sm" href="#ops" data-a="reviewOps">' + esc(t('st.reviewBtn')) + '</a></div>' : '') + '</section>';
@@ -700,9 +771,9 @@
     return a;
   }
   function updateBanner() {
-    if (ui.update === 'ready') return '<div class="banner banner-teal" role="status"><span>' + esc(t('upd.ready')) + '</span><button type="button" class="btn btn-sm btn-on-teal" data-a="applyUpdate">' + esc(t('upd.apply')) + '</button></div>';
+    if (ui.update === 'ready') return '<div class="banner banner-ink" role="status"><span>' + esc(t('upd.ready')) + '</span><button type="button" class="btn btn-sm btn-on-ink" data-a="applyUpdate">' + esc(t('upd.apply')) + '</button></div>';
     const apk = apkInfo();
-    if (apk && apk.url && !S.dismissed['apk:' + apk.name]) return '<div class="banner banner-teal"><span>' + esc(t('upd.apk', apk.name)) + '</span><span class="row-gap"><a class="btn btn-sm btn-on-teal" href="' + esc(apk.url) + '" target="_blank" rel="noopener">' + esc(t('upd.apkGet')) + '</a><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="' + esc('apk:' + apk.name) + '" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>';
+    if (apk && apk.url && !S.dismissed['apk:' + apk.name]) return '<div class="banner banner-ink"><span>' + esc(t('upd.apk', apk.name)) + '</span><span class="row-gap"><a class="btn btn-sm btn-on-ink" href="' + esc(apk.url) + '" target="_blank" rel="noopener">' + esc(t('upd.apkGet')) + '</a><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="' + esc('apk:' + apk.name) + '" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>';
     return '';
   }
   /* ---------- iPhone: установка на экран «Домой» ----------
@@ -717,7 +788,7 @@
   }
   function iosBanner() {
     if (window.NummazaNative || !/^https?:$/.test(location.protocol) || !isIos() || isStandalone() || S.dismissed['ios-install']) return '';
-    return '<div class="banner banner-teal"><span>' + esc(t('ios.banner')) + '</span><span class="row-gap"><button type="button" class="btn btn-sm btn-on-teal" data-a="iosHow">' + esc(t('ios.how')) + '</button><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="ios-install" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>';
+    return '<div class="banner banner-ink"><span>' + esc(t('ios.banner')) + '</span><span class="row-gap"><button type="button" class="btn btn-sm btn-on-ink" data-a="iosHow">' + esc(t('ios.how')) + '</button><button type="button" class="icon-btn icon-btn-sm" data-a="dismiss" data-v="ios-install" aria-label="' + esc(t('c.close')) + '">' + icon('close', 16) + '</button></span></div>';
   }
   // Работа без интернета: service worker только на нашем сайте (не в APK с file:// и не в однофайловой сборке)
   function registerSw() {
@@ -852,7 +923,7 @@
     const monthly = NZ.sum(active, (g) => g.monthly || 0);
     const head = '<header class="page-head"><h1 class="h2">' + esc(t('goal.title')) + '</h1><button type="button" class="btn btn-primary btn-sm" data-a="goalNew">' + esc(t('goal.add')) + '</button></header>';
     if (!S.goals.length) return head + '<section class="card empty"><h2 class="h3">' + esc(t('goal.emptyT')) + '</h2><p class="muted">' + esc(t('goal.emptyS')) + '</p><button type="button" class="btn btn-primary" data-a="goalNew">' + esc(t('goal.newT')) + '</button></section>';
-    return head + '<section class="card card-ink"><span class="small teal-l">' + esc(t('goal.total')) + '</span><b class="h1">' + M(total) + '</b>' + (monthly ? '<span class="small">' + esc(t('goal.auto', M(monthly))) + '</span>' : '') + '</section>' +
+    return head + '<section class="card card-ink"><span class="small">' + esc(t('goal.total')) + '</span><b class="h1">' + M(total) + '</b>' + (monthly ? '<span class="small">' + esc(t('goal.auto', M(monthly))) + '</span>' : '') + '</section>' +
       '<div class="goal-grid">' + active.map((g) => {
         const st = NZ.goalStatus(g, td);
         const stC = st.status === 'behind' ? 'pill-warn' : 'pill-ok';
@@ -905,7 +976,7 @@
   }
   function viewDelete() {
     const w = t('del.word');
-    return '<div class="solo"><div class="solo-in"><a class="link" href="#profile">' + icon('back', 18) + esc(t('c.back')) + '</a><h1 class="h1">' + esc(t('del.title')) + '</h1><p>' + esc(t('del.text')) + '</p><form class="stack-14" data-form="delete"><label class="field"><span>' + esc(t('del.label', w)) + '</span><input id="del-w" autocomplete="off" data-in="delw"></label><button class="btn btn-lg btn-danger" type="submit" id="del-btn" disabled>' + esc(t('del.btn')) + '</button></form></div></div>';
+    return '<div class="solo"><div class="solo-in"><a class="link" href="#profile" data-a="back">' + icon('back', 18) + esc(t('c.back')) + '</a><h1 class="h1">' + esc(t('del.title')) + '</h1><p>' + esc(t('del.text')) + '</p><form class="stack-14" data-form="delete"><label class="field"><span>' + esc(t('del.label', w)) + '</span><input id="del-w" autocomplete="off" data-in="delw"></label><button class="btn btn-lg btn-danger" type="submit" id="del-btn" disabled>' + esc(t('del.btn')) + '</button></form></div></div>';
   }
 
   /* ================= ИТОГИ МЕСЯЦА ================= */
@@ -913,7 +984,7 @@
     const ym = ui.recapYm || NZ.addMonths(NZ.ym(today()), -1);
     const st = NZ.monthStats(S, ym);
     const mn = NZ.monthName(ym);
-    const close = '<a class="icon-btn" href="#home" aria-label="' + esc(t('c.close')) + '">' + icon('close') + '</a>';
+    const close = '<a class="icon-btn" href="#home" data-a="back" aria-label="' + esc(t('c.close')) + '">' + icon('close') + '</a>';
     if (st.count < 10) return '<div class="recap r0"><div class="recap-top"><b>nummaza</b>' + close + '</div><div class="recap-body"><p class="recap-sub">' + esc(t('recap.noData')) + '</p><a class="btn btn-light" href="#statements">' + esc(t('home.loadSt')) + '</a></div></div>';
     const H = (x) => (ui.hideSums ? '•••' : M(x));
     const cards = [
@@ -951,10 +1022,16 @@
   function renderSheetNow() {
     const el = document.getElementById('sheet');
     if (!el) return;
-    if (!ui.sheet) { el.innerHTML = ''; document.body.classList.remove('has-sheet'); return; }
+    if (!ui.sheet) { el.innerHTML = ''; el.className = ''; el.dataset.name = ''; document.body.classList.remove('has-sheet'); return; }
+    if (!cur.sheet) setHist('pushState', Object.assign({}, cur, { i: cur.i + 1, sheet: 1, d: cur.d ? cur.d + 1 : 0 }));
+    // Тот же лист перерисовался (набор суммы): без повторного выезда и без скачка прокрутки
+    const y = el.dataset.name === ui.sheet ? el.querySelector('.sheet-body').scrollTop : 0;
+    el.className = el.dataset.name ? 'is-open' : '';
     const views = { add: sheetAdd, tx: sheetTx, env: sheetEnv, envAdd: sheetEnvAdd, goal: sheetGoal, goalAdd: sheetGoalAdd, celebrate: sheetCelebrate, news: sheetNews, ios: sheetIos, forgot: sheetForgot, confirm: sheetConfirm };
     const [title, body] = (views[ui.sheet] || EXT.sheets[ui.sheet])();
     el.innerHTML = '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"><div class="sheet-head"><h2 id="sheet-h" class="h3">' + esc(title) + '</h2><button type="button" class="icon-btn" data-a="closeSheet" aria-label="' + esc(t('c.close')) + '">' + icon('close') + '</button></div><div class="sheet-body">' + body + '</div></div>';
+    el.dataset.name = ui.sheet;
+    if (y) el.querySelector('.sheet-body').scrollTop = y;
     document.body.classList.add('has-sheet');
     const f = el.querySelector('[data-autofocus]') || el.querySelector('.sheet button, .sheet input');
     if (f && !el.contains(document.activeElement)) f.focus();
@@ -983,7 +1060,7 @@
     if (hint.indexOf('<span') !== 0) hint = esc(hint);
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
     return [t('add.title'), '<div class="seg seg-full" role="group">' + ['exp', 'inc'].map((k) => '<button type="button" data-a="addType" data-v="' + k + '" aria-pressed="' + (a.type === k) + '">' + esc(t('add.' + k)) + '</button>').join('') + '</div>' +
-      '<div class="amount"><output aria-live="polite" aria-label="' + esc(t('add.amount')) + '" class="' + (a.type === 'inc' ? 'teal' : '') + '">' + (a.type === 'exp' ? '−' : '+') + M(n) + '</output><span class="small">' + hint + '</span></div>' +
+      '<div class="amount"><output aria-live="polite" aria-label="' + esc(t('add.amount')) + '" class="' + (a.type === 'inc' ? 'pos' : '') + '">' + (a.type === 'exp' ? '−' : '+') + M(n) + '</output><span class="small">' + hint + '</span></div>' +
       '<div class="cats" role="group">' + cats.map((c) => '<button type="button" class="cat" data-a="addCat" data-v="' + c + '" aria-pressed="' + (a.cat === c) + '"><i style="background:' + NZ.CATS[c].color + '" aria-hidden="true">' + esc(t('cat.' + c)[0]) + '</i><span>' + esc(t('cat.' + c)) + '</span></button>').join('') + '</div>' +
       '<div class="row-gap wrap">' + t('add.methods').map((m, i) => '<button type="button" class="chip-btn" data-a="addMethod" data-v="' + i + '" aria-pressed="' + (a.method === i) + '">' + esc(m) + '</button>').join('') + '</div>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('add.date')) + '</span><input type="date" id="add-date" data-ch="addDate" value="' + a.date + '" max="' + today() + '" min="' + NZ.addDays(today(), -90) + '"></label><label class="field"><span>' + esc(t('add.where')) + '</span><input id="add-where" data-in="addWhere" value="' + esc(a.merchant) + '" placeholder="' + esc(t('add.wherePh')) + '"></label></div>' +
@@ -1153,6 +1230,7 @@
     },
     delTx() { const before = snapshot(); S.txs = S.txs.filter((y) => y.id !== ui.sheetData.id); ui.sheet = null; NZ.save(S); render(); toast(t('catS.delDone'), restore(before)); },
     closeSheet,
+    back() { goBack(); },
     undo() { const f = ui.toast && ui.toast.undo; ui.toast = null; renderToast(); if (f) f(); },
     openAdd,
     addType(el) { ui.add.type = el.dataset.v; ui.add.cat = el.dataset.v === 'exp' ? 'groceries' : 'salary'; renderSheet(); },
@@ -1246,6 +1324,16 @@
     if (el.tagName === 'A' && !['openRecap', 'reviewOps'].includes(el.dataset.a)) e.preventDefault();
     fn(el, e);
   });
+  // Ссылки внутри приложения (#экран) идут через go(), чтобы история была без лишних шагов
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const h = a.getAttribute('href').slice(1);
+    if (!ROUTES.includes(h) && !EXT.views[h]) return;
+    e.preventDefault();
+    go(h);
+  });
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-form]');
     if (!f) return;
@@ -1328,7 +1416,10 @@
     if (e.key === 'Escape' && ui.sheet) { e.preventDefault(); closeSheet(); }
     if (ui.route === 'recap' && S.session && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !ui.sheet) { (e.key === 'ArrowRight' ? A.recapNext : A.recapPrev)(); }
   });
-  window.addEventListener('hashchange', () => { readRoute(); ui.sheet = null; if (!S.session || !S.account) return; render(); const m = document.getElementById('main'); if (m) { m.scrollTop = 0; window.scrollTo(0, 0); } });
+  window.addEventListener('popstate', onNav);
+  window.addEventListener('hashchange', onNav);
+  const onScroll = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 6);
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('online', render);
   window.addEventListener('offline', render);
   if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render); } catch (e) { /* старый браузер */ } }
@@ -1343,11 +1434,11 @@
   NZ.app = {
     get state() { return S; }, set state(v) { S = v; }, render, ui, A, pullShared,
     // помощники для money.js / more.js
-    openSheet, closeSheet, renderSheet, toast, snapshot, restore, commit, go, esc, icon, M, t, txRow, SERVER, serverAuthDone,
+    openSheet, closeSheet, renderSheet, toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
     onSessionExpired() { ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
   };
   if (SERVER() && S.session && S.sync) setTimeout(() => NZ.sync.run(), 300);
-  readRoute();
+  startHist();
   render();
   pullPushes(); // уведомления, накопленные пока приложение было закрыто
   pullShared();
