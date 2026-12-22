@@ -13,7 +13,7 @@
             android:maxLines="1"
             android:layout_weight="1"
             android:text="Сегодня можно потратить"
-            android:textColor="#FFD5F1EC"
+            android:textColor="@color/w_soft"
             android:gravity="center_vertical|start"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="8dp"
@@ -31,11 +31,11 @@
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
             android:text="8 500 ₸"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/w_ink"
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="14dp"
             android:autoSizeMaxTextSize="40sp" />
-        <ImageView android:id="@+id/w_add" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="8dp" android:src="@drawable/widget_add_light" android:contentDescription="@string/widget_add" />
+        <ImageView android:id="@+id/w_add" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="8dp" android:src="@drawable/widget_add" android:contentDescription="@string/widget_add" />
     </LinearLayout>
     <ProgressBar android:id="@+id/w_bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
         android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="4dp" android:minHeight="7dp" android:maxHeight="7dp"
@@ -50,7 +50,7 @@
         android:maxLines="1"
         android:layout_marginTop="6dp"
         android:text="Потрачено сегодня: 4 000 ₸"
-        android:textColor="#FFD5F1EC"
+        android:textColor="@color/w_soft"
         android:gravity="center_vertical|start"
         android:autoSizeTextType="uniform"
         android:autoSizeMinTextSize="8dp"

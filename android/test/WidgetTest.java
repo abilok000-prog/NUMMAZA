@@ -16,7 +16,7 @@ public class WidgetTest {
         }
         long now = System.currentTimeMillis();
         String today = WidgetData.day(now), tomorrow = WidgetData.day(now + 86400000L);
-        String raw = "{\"label\":\"L\",\"value\":\"x\",\"sub\":\"S\",\"day\":\"" + today + "\",\"safe\":9000,\"spent\":3500,\"next\":8000,\"nextDay\":\"" + tomorrow + "\",\"open\":\"Open\",\"segs\":[{\"c\":\"#1F8577\",\"v\":3500,\"n\":\"Продукты\"}]}";
+        String raw = "{\"label\":\"L\",\"value\":\"x\",\"sub\":\"S\",\"day\":\"" + today + "\",\"safe\":9000,\"spent\":3500,\"next\":8000,\"nextDay\":\"" + tomorrow + "\",\"open\":\"Open\",\"segs\":[{\"c\":\"#3E9B4F\",\"v\":3500,\"n\":\"Продукты\"}]}";
         String pend = WidgetData.withPending(WidgetData.withPending("", now, 2500), now + 1000, 2500);
         eq(pend.split("\n").length, 1, "повтор уведомления не считается дважды");
         eq(WidgetData.withPending(pend, now + 200000, 2500).split("\n").length, 2, "вторая такая же покупка через 3 минуты считается");

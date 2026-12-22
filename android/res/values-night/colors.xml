@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="w_card">#182422</color>
+    <color name="nz_bg">#000000</color>
+    <color name="nz_accent">#FFFFFF</color>
+    <color name="w_card">#111113</color>
     <color name="w_ink">#FFFFFF</color>
-    <color name="w_soft">#B4C2BF</color>
-    <color name="w_accent">#3FBFAE</color>
-    <color name="w_on_accent">#06302B</color>
+    <color name="w_soft">#A1A1AA</color>
+    <color name="w_accent">#FFFFFF</color>
+    <color name="w_on_accent">#000000</color>
+    <color name="w_track">#2A2A2E</color>
+    <color name="w_low">#FFC857</color>
 </resources>
