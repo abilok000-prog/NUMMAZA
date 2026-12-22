@@ -302,7 +302,7 @@ await page.evaluate(() => {
   window.NummazaNative.applyUpdate = () => { window.__applied = true; };
   location.hash = 'home';
 });
-await page.waitForSelector('.banner-teal a[href="https://example.com/NUMMAZA-full.apk"]');
+await page.waitForSelector('.banner-ink a[href="https://example.com/NUMMAZA-full.apk"]');
 ok((await text()).includes('Вышло приложение 1.3 для Android'), 'на «Обзоре» — баннер о новом APK со ссылкой (APK с уведомлениями банков → NUMMAZA-full.apk)');
 await page.locator('[data-a="dismiss"][data-v="apk:1.3"]').click();
 ok(await page.locator('a[href="https://example.com/NUMMAZA-full.apk"]').count() === 0, 'баннер APK можно закрыть');
@@ -324,7 +324,7 @@ await page.evaluate(() => {
 await page.waitForSelector('[data-a="pickFile"], #file', { state: 'attached' });
 ok(await page.locator('a[href$="/NUMMAZA-full.apk"]').count() === 1 && await page.locator('[data-a="pushSettings"]').count() === 0, 'обычный APK объясняет, что Kaspi не читает, и даёт ссылку на полную сборку');
 await page.evaluate(() => { location.hash = 'home'; });
-await page.waitForSelector('.banner-teal a[href="https://example.com/NUMMAZA.apk"]');
+await page.waitForSelector('.banner-ink a[href="https://example.com/NUMMAZA.apk"]');
 ok(true, 'обычный APK обновляется на обычный NUMMAZA.apk');
 await page.evaluate(() => { window.NummazaNative.bankNotif = () => true; });
 

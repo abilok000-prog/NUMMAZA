@@ -38,7 +38,7 @@
       (st.done ? '' : '<span class="bar"><i style="width:' + st.pct + '%"></i></span><span class="small muted">' + esc(t('loan.left', st.remaining, M(st.leftSum))) + ' · ' + esc(t('loan.next', NZ.fmtDate(st.nextDue))) + '</span>') +
       '</span></button></li>').join('');
     return '<header class="page-head"><h1 class="h2">' + esc(t('wal.title')) + '</h1></header>' +
-      '<section class="card card-ink stack-6" aria-labelledby="nw-h"><span id="nw-h" class="small teal-l">' + esc(t('wal.net')) + '</span><b class="h1">' + M(nw.net) + '</b><span class="small">' + esc(t('wal.netSub', M(nw.assets), M(nw.debt))) + '</span></section>' +
+      '<section class="card card-ink stack-6" aria-labelledby="nw-h"><span id="nw-h" class="small">' + esc(t('wal.net')) + '</span><b class="h1">' + M(nw.net) + '</b><span class="small">' + esc(t('wal.netSub', M(nw.assets), M(nw.debt))) + '</span></section>' +
       '<section class="card stack-10" aria-labelledby="acc-h"><div class="row-between"><h2 id="acc-h" class="h3">' + esc(t('acc.title')) + '</h2><button type="button" class="btn btn-sm" data-a="accNew">' + esc(t('acc.add')) + '</button></div>' +
       (accs ? '<ul class="list">' + accs + '</ul>' : '<p class="muted small">' + esc(t('acc.empty')) + '</p>') +
       '<p class="small muted">' + esc(t('acc.rates', r.date ? NZ.fmtDate(r.date) : t('acc.ratesOld'), NZ.fmtCur(r.USD, 'KZT').replace(' ₸', ''), NZ.fmtCur(r.EUR, 'KZT').replace(' ₸', ''), String(r.RUB).replace('.', NZ.lang === 'en' ? '.' : ','))) + '</p></section>' +
@@ -431,7 +431,7 @@
     const st = notifState();
     const row = (k, label) => '<div class="row-between"><span>' + esc(label) + '</span>' + sw(n[k] !== false && !!(n[k] || k === 'env'), 'notif2', label, k) + '</div>';
     let status = '';
-    if (st === 'granted') status = '<p class="small teal">' + esc(t('notif.active')) + '</p>';
+    if (st === 'granted') status = '<p class="small pos">' + esc(t('notif.active')) + '</p>';
     else if (st === 'install') status = '<p class="small muted">' + esc(t('notif.install')) + '</p>';
     else if (st === 'unsupported') status = '<p class="small muted">' + esc(t('notif.unsupported')) + '</p>';
     else if (st === 'denied') status = '<p class="small warn-t">' + esc(t('notif.denied')) + '</p>' + (has('requestNotifPermission') ? '<button type="button" class="btn btn-sm" data-a="notifEnable">' + esc(t('notif.enable')) + '</button>' : '');
@@ -583,7 +583,7 @@
     const name = (id) => { const m = f.members.find((x) => x.id === id); return m ? m.name : '—'; };
     const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li"><span class="dot" style="background:' + famCat(r).color + '"></span><span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
     return head +
-      '<section class="card card-ink stack-6"><span class="small teal-l">' + esc(f.family.name + ' · ' + NZ.monthName(NZ.ym(NZ.today()))) + '</span><b class="h1">' + M(st.total) + '</b>' +
+      '<section class="card card-ink stack-6"><span class="small">' + esc(f.family.name + ' · ' + NZ.monthName(NZ.ym(NZ.today()))) + '</span><b class="h1">' + M(st.total) + '</b>' +
       (lim ? '<div class="bar bar-light"><i style="width:' + pct + '%"></i></div><span class="small">' + esc(st.total > lim ? t('fam.over', M(st.total - lim)) : t('fam.left', M(lim - st.total), M(lim))) + '</span>' : '<span class="small">' + esc(t('fam.noLimit')) + '</span>') + '</section>' +
       '<section class="card stack-10"><div class="row-between"><h2 class="h3">' + esc(t('fam.members')) + '</h2><button type="button" class="btn btn-sm" data-a="famInvite">' + esc(t('fam.invite')) + '</button></div>' +
       (ui().famCode ? '<p class="note">' + esc(t('fam.codeIs', ui().famCode)) + '</p>' : '') +
