@@ -681,7 +681,7 @@
     const added = NZ.mergePushes(S.txs, parsed);
     if (!added.length) return 0;
     const before = snapshot();
-    S.txs = S.txs.concat(added).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    S.txs = NZ.replaceRepeats(S.txs, added, S.repeats).kept.concat(added).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     NZ.save(S); render();
     toast(t('push.added', t('c.ops', added.length), added[added.length - 1].bank || 'Kaspi'), restore(before));
     return added.length;
@@ -746,22 +746,24 @@
     ui.importErr = null; ui.importResult = null;
     if (!file) return;
     const name = file.name || 'statement';
-    const isPdf = /\.pdf$/i.test(name) || file.type === 'application/pdf';
-    const isCsv = /\.csv$/i.test(name) || /csv|text\/plain/.test(file.type || '');
-    if (!isPdf && !isCsv) { ui.importErr = t('st.errType'); render(); return; }
     if (file.size > 10 * 1024 * 1024) { ui.importErr = t('st.errSize'); render(); return; }
     const token = {}; ui.importing = { step: 0, token }; render();
     const tick = (k) => new Promise((r) => setTimeout(() => { if (ui.importing && ui.importing.token === token) { ui.importing.step = k; render(); } r(); }, 280));
     try {
       let parsed;
-      if (isPdf) {
-        const buf = await file.arrayBuffer();
+      const fail = (key) => { if (!ui.importing || ui.importing.token !== token) return; ui.importing = null; ui.importErr = t(key); render(); };
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // Тип — по содержимому: «Поделиться» и загрузки часто теряют расширение
+      const kind = NZ.fileKind(bytes);
+      if (kind === 'pdf') {
         let lines;
-        try { lines = await NZ.pdfLines(new Uint8Array(buf)); } catch (e) {
-          ui.importing = null; ui.importErr = e && /password/i.test(e.name + e.message) ? t('st.errPw') : t('st.errRead'); render(); return;
-        }
+        try { lines = await NZ.pdfLines(bytes); } catch (e) { fail(e && /password/i.test(e.name + e.message) ? 'st.errPw' : 'st.errRead'); return; }
+        if (!NZ.hasText(lines)) { fail('st.errNoText'); return; }
         parsed = NZ.parseLines(lines, S.rules);
-      } else parsed = NZ.parseCsv(await file.text(), S.rules);
+      } else {
+        parsed = kind === 'text' ? NZ.parseCsv(NZ.fileText(bytes), S.rules) : { txs: [] };
+        if (!parsed.txs.length && !(kind === 'text' && /\.csv$/i.test(name))) { fail('st.errType'); return; }
+      }
       await tick(1); await tick(2); await tick(3);
       if (!ui.importing || ui.importing.token !== token) return; // отменили
       finishImport(parsed, name);
@@ -801,9 +803,9 @@
     const id = NZ.uid();
     // Операции, уже добавленные из уведомлений банка, заменяем строками выписки — без двойного счёта
     if (!demo) S.txs = NZ.dropPushesCovered(S.txs, parsed.txs).kept;
-    const { added, dups } = NZ.mergeTxs(S.txs, parsed.txs);
+    const { added, dups, kept } = NZ.mergeTxs(S.txs, parsed.txs, demo ? null : S.repeats || []);
     added.forEach((x) => { x.importId = id; });
-    S.txs = S.txs.concat(added);
+    S.txs = kept.concat(added);
     const dates = parsed.txs.map((x) => x.date).sort();
     if (added.length) S.imports.push({ id, name, bank: parsed.bank || 'Kaspi', count: added.length, from: dates[0], to: dates[dates.length - 1], at: today(), demo: !!demo });
     if (demo) S.demo = true;
