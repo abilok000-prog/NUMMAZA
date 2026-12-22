@@ -581,7 +581,7 @@
     const lim = f.family.limit;
     const pct = lim ? Math.min(100, Math.round((st.total / lim) * 100)) : 0;
     const name = (id) => { const m = f.members.find((x) => x.id === id); return m ? m.name : '—'; };
-    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li"><span class="dot" style="background:' + famCat(r).color + '"></span><span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
+    const recent = (f.records || []).slice(0, 30).map((r) => '<li class="li">' + NZ.catIcon(famCat(r).id, 18) + '<span class="grow"><b>' + esc(r.merchant || famCatName(r)) + '</b><span class="small muted block">' + esc(NZ.fmtDate(r.date) + ' · ' + famCatName(r) + ' · ' + name(r.by)) + '</span></span><b>' + M(r.amount, { sign: true }) + '</b></li>').join('');
     return head +
       '<section class="card card-ink stack-6"><span class="small">' + esc(f.family.name + ' · ' + NZ.monthName(NZ.ym(NZ.today()))) + '</span><b class="h1">' + M(st.total) + '</b>' +
       (lim ? '<div class="bar bar-light"><i style="width:' + pct + '%"></i></div><span class="small">' + esc(st.total > lim ? t('fam.over', M(st.total - lim)) : t('fam.left', M(lim - st.total), M(lim))) + '</span>' : '<span class="small">' + esc(t('fam.noLimit')) + '</span>') + '</section>' +
