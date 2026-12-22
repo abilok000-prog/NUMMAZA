@@ -64,14 +64,14 @@
             </intent-filter>
         </receiver>
         <!-- Виджет «Сегодня можно» на главном экране -->
-        <receiver android:name=".BalanceWidget" android:exported="true" android:label="NUMMAZA: сегодня можно">
+        <receiver android:name=".BalanceWidget" android:exported="true" android:label="Сегодня можно">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_balance_info" />
         </receiver>
         <!-- Виджет «Траты за сегодня» с круглой диаграммой -->
-        <receiver android:name=".TodayWidget" android:exported="true" android:label="NUMMAZA: траты за сегодня">
+        <receiver android:name=".TodayWidget" android:exported="true" android:label="Траты за сегодня">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Образец для окна выбора виджетов; настоящую диаграмму рисует TodayWidget -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:strokeColor="#FF1F8577" android:strokeWidth="13" android:pathData="M50.00,7.00 A43,43 0 1,1 47.60,92.93" />
+    <path android:strokeColor="#FFE08A2E" android:strokeWidth="13" android:pathData="M44.61,92.66 A43,43 0 0,1 9.91,34.45" />
+    <path android:strokeColor="#FF5B7BD5" android:strokeWidth="13" android:pathData="M11.09,31.69 A43,43 0 0,1 47.00,7.10" />
+</vector>

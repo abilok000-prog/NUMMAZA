@@ -29,6 +29,8 @@ final class WidgetData {
     String spentLabel = "Потрачено сегодня";
     String spent = "0 ₸";
     String empty = "Трат пока нет";
+    /** Сколько процентов дневного лимита осталось; -1 — неизвестно */
+    int left = -1;
     final List<Seg> segs = new ArrayList<Seg>();
 
     static final class Seg {
@@ -93,9 +95,11 @@ final class WidgetData {
                     w.value = o.optString("value", w.value);
                     w.sub = o.optString("sub", "");
                 } else if (day.equals(today)) {
-                    w.value = money(Math.max(0, o.optLong("safe", 0) - extra));
+                    long safe = Math.max(0, o.optLong("safe", 0) - extra);
+                    w.value = money(safe);
                     w.sub = o.optString("sub", "");
                     total = o.optLong("spent", 0);
+                    w.left = percent(safe, total + extra);
                     JSONArray a = o.getJSONArray("segs");
                     for (int i = 0; i < a.length(); i++) {
                         JSONObject s = a.getJSONObject(i);
@@ -104,7 +108,9 @@ final class WidgetData {
                 } else {
                     long next = o.optLong("next", -1);
                     if (today.equals(o.optString("nextDay", "")) && next >= 0) {
-                        w.value = money(Math.max(0, next - extra));
+                        long safe = Math.max(0, next - extra);
+                        w.value = money(safe);
+                        w.left = percent(safe, extra);
                         w.sub = "";
                     } else {
                         w.sub = o.optString("open", w.sub); // данные старше суток или новый период — не выдумываем сумму
@@ -115,6 +121,10 @@ final class WidgetData {
         if (extra > 0) w.segs.add(0, new Seg(FRESH, extra, fresh));
         w.spent = money(total + extra);
         return w;
+    }
+
+    private static int percent(long safe, long spent) {
+        return safe + spent <= 0 ? 0 : (int) (100 * safe / (safe + Math.max(0, spent)));
     }
 
     static String money(long n) {

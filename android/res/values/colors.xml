@@ -2,4 +2,9 @@
 <resources>
     <color name="nz_teal">#0B6E64</color>
     <color name="nz_bg">#F4F5F7</color>
+    <color name="w_card">#FFFFFF</color>
+    <color name="w_ink">#14201E</color>
+    <color name="w_soft">#5B6765</color>
+    <color name="w_accent">#0B6E64</color>
+    <color name="w_on_accent">#FFFFFF</color>
 </resources>

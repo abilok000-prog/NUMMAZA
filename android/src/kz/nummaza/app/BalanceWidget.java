@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 /**
@@ -17,6 +17,9 @@ public class BalanceWidget extends AppWidgetProvider {
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         render(ctx, mgr, ids);
     }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle opts) { render(ctx, mgr, new int[]{id}); }
 
     /** Новые данные из веб-приложения (см. updateWidget в app/js/more.js) */
     static void save(Context ctx, String json) {
@@ -42,16 +45,32 @@ public class BalanceWidget extends AppWidgetProvider {
         int layout = ctx.getResources().getIdentifier("widget_balance", "layout", pkg);
         if (layout == 0) return;
         WidgetData d = WidgetData.load(ctx);
-        Intent open = new Intent(ctx, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(ctx, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        for (int id : ids) {
+        PendingIntent open = TodayWidget.open(ctx, 2, null), add = TodayWidget.open(ctx, 5, "add");
+        boolean low = d.left >= 0 && d.left < 20;
+        for (int wid : ids) {
+            // Размер в dp; 0 — лаунчер его не сообщил, тогда показываем всё
+            Bundle o = mgr.getAppWidgetOptions(wid);
+            int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            boolean bar = d.left >= 0 && (h == 0 || h >= 88);
             RemoteViews v = new RemoteViews(pkg, layout);
-            v.setTextViewText(ctx.getResources().getIdentifier("w_label", "id", pkg), d.label);
-            v.setTextViewText(ctx.getResources().getIdentifier("w_value", "id", pkg), d.value);
-            v.setTextViewText(ctx.getResources().getIdentifier("w_sub", "id", pkg), d.sub);
-            v.setOnClickPendingIntent(ctx.getResources().getIdentifier("w_root", "id", pkg), pi);
-            mgr.updateAppWidget(id, v);
+            v.setTextViewText(id(ctx, "w_label"), d.label);
+            v.setTextViewText(id(ctx, "w_value"), d.value);
+            v.setTextViewText(id(ctx, "w_sub"), d.left >= 0 ? d.spentLabel + ": " + d.spent : d.sub);
+            v.setProgressBar(id(ctx, "w_bar"), 100, Math.max(0, d.left), false);
+            v.setProgressBar(id(ctx, "w_bar_low"), 100, Math.max(0, d.left), false);
+            show(v, id(ctx, "w_bar"), bar && !low);
+            show(v, id(ctx, "w_bar_low"), bar && low);
+            show(v, id(ctx, "w_sub"), h == 0 || h >= 110);
+            show(v, id(ctx, "w_logo"), w == 0 || w >= 180);
+            show(v, id(ctx, "w_add"), (w == 0 || w >= 180) && (h == 0 || h >= 84));
+            v.setOnClickPendingIntent(id(ctx, "w_add"), add);
+            v.setOnClickPendingIntent(id(ctx, "w_root"), open);
+            mgr.updateAppWidget(wid, v);
         }
     }
+
+    private static int id(Context ctx, String name) { return TodayWidget.id(ctx, name); }
+
+    static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? 0 : 8); }
 }
