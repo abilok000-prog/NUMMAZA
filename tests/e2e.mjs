@@ -136,7 +136,8 @@ ok((await page.locator('.sheet').innerText()).includes('не может быть
 await page.fill('#env-lim', '150000');
 await page.getByRole('button', { name: 'Сохранить' }).click();
 ok((await page.locator('.toast-in').innerText()).includes('Лимиты обновлены'), 'лимит сохранён');
-await page.getByRole('button', { name: 'Перерасход', exact: true }).click();
+ok((await text()).includes('Осталось в конвертах') && (await text()).includes('Разложено по конвертам'), 'сверху остаток в конвертах, ниже — куда разложен доход');
+ok(await page.locator('.env-v').evaluateAll((l) => !/no.*over/.test(l.map((x) => (x.classList.contains('neg') ? 'over' : 'no')).join(' '))), 'перерасход стоит первым');
 await shot('06-envelopes');
 
 console.log('8. Numa');
@@ -176,6 +177,7 @@ await page.locator('.goal').filter({ hasText: 'Ноутбук' }).getByRole('but
 await page.fill('#ga-amt', '40000');
 await page.locator('.sheet').getByRole('button', { name: 'Пополнить' }).click();
 ok(await page.getByRole('heading', { name: 'Цель достигнута!' }).isVisible(), 'экран-поздравление на 100%');
+ok(await page.locator('.celebrate .way-done').count() === 1 && await page.locator('.jar').count() === 0, 'в поздравлении — пройденный путь');
 await shot('08-goal-done');
 await page.keyboard.press('Escape');
 
