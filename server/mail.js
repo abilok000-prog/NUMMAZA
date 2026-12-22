@@ -27,19 +27,35 @@ export function createMailer(env = process.env) {
   };
 }
 
+// Письма с кодом: чёрный текст на белом, без картинок. reset — новый пароль, verify — подтверждение почты.
 const T = {
-  ru: { subject: 'NUMMAZA: код для нового пароля', hello: 'Здравствуйте', line: 'Код для восстановления пароля NUMMAZA:', note: 'Код действует 15 минут. Если вы не просили сменить пароль, просто удалите это письмо.' },
-  kk: { subject: 'NUMMAZA: жаңа құпиясөз коды', hello: 'Сәлеметсіз бе', line: 'NUMMAZA құпиясөзін қалпына келтіру коды:', note: 'Код 15 минут жарамды. Құпиясөзді өзгертуді сұрамаған болсаңыз, бұл хатты өшіріп тастаңыз.' },
-  en: { subject: 'NUMMAZA: your password reset code', hello: 'Hello', line: 'Your NUMMAZA password reset code:', note: 'The code is valid for 15 minutes. If you did not ask to reset your password, just delete this email.' }
+  ru: {
+    hello: 'Здравствуйте', expires: 'Код действует 15 минут.',
+    reset: { subject: 'NUMMAZA: код для нового пароля', line: 'Ваш код для нового пароля:', note: 'Если вы не меняли пароль, просто удалите это письмо.' },
+    verify: { subject: 'NUMMAZA: подтвердите почту', line: 'Ваш код для подтверждения почты:', note: 'Если вы не добавляли эту почту в NUMMAZA, просто удалите это письмо.' }
+  },
+  kk: {
+    hello: 'Сәлеметсіз бе', expires: 'Код 15 минут жарамды.',
+    reset: { subject: 'NUMMAZA: жаңа құпиясөз коды', line: 'Жаңа құпиясөз қоюға арналған код:', note: 'Құпиясөзді өзгертпеген болсаңыз, бұл хатты өшіре салыңыз.' },
+    verify: { subject: 'NUMMAZA: поштаңызды растаңыз', line: 'Поштаны растау коды:', note: 'Бұл поштаны NUMMAZA-ға қоспаған болсаңыз, хатты өшіре салыңыз.' }
+  },
+  en: {
+    hello: 'Hello', expires: 'The code works for 15 minutes.',
+    reset: { subject: 'NUMMAZA: your new password code', line: 'Your code for a new password:', note: 'If you did not ask for it, just delete this email.' },
+    verify: { subject: 'NUMMAZA: confirm your email', line: 'Your code to confirm this email:', note: 'If you did not add this email to NUMMAZA, just delete this message.' }
+  }
 };
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function resetEmail(lang, name, code) {
+function codeEmail(kind, lang, name, code) {
   const t = T[lang] || T.ru;
-  const text = `${t.hello}, ${name}!\n\n${t.line} ${code}\n\n${t.note}\n\n— NUMMAZA`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1b2422;max-width:460px">
-<p>${escHtml(t.hello)}, ${escHtml(name)}!</p><p>${escHtml(t.line)}</p>
-<p style="font-size:30px;font-weight:700;letter-spacing:6px;color:#0B6E64">${code}</p>
-<p style="color:#5d6b68;font-size:13px">${escHtml(t.note)}</p><p style="color:#5d6b68">— NUMMAZA</p></div>`;
-  return { subject: t.subject, text, html };
+  const k = t[kind];
+  const text = `${t.hello}, ${name}!\n\n${k.line} ${code}\n\n${t.expires} ${k.note}\n\nNUMMAZA`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#000;background:#fff;max-width:460px">
+<p>${escHtml(t.hello)}, ${escHtml(name)}!</p><p>${escHtml(k.line)}</p>
+<p style="font-size:30px;font-weight:700;letter-spacing:6px">${code}</p>
+<p style="color:#555;font-size:13px">${escHtml(t.expires)} ${escHtml(k.note)}</p><p>NUMMAZA</p></div>`;
+  return { subject: k.subject, text, html };
 }
+export const resetEmail = (lang, name, code) => codeEmail('reset', lang, name, code);
+export const verifyEmail = (lang, name, code) => codeEmail('verify', lang, name, code);
