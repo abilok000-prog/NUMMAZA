@@ -97,3 +97,33 @@ CREATE TABLE IF NOT EXISTS family_records (
   data       jsonb NOT NULL,
   PRIMARY KEY (family_id, user_id, rec_id)
 );
+
+-- 1.6: фото профиля (data URL, до 60 КБ) и подтверждённая почта
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_verified_idx ON users(email) WHERE email_verified;
+
+-- Коды сброса пароля по логину. Строка заводится и для несуществующих логинов (user_id пустой),
+-- чтобы ответы не выдавали наличие аккаунта. Заменяет password_resets.
+CREATE TABLE IF NOT EXISTS reset_codes (
+  login        text PRIMARY KEY,
+  user_id      uuid REFERENCES users(id) ON DELETE CASCADE,
+  code_hash    text NOT NULL,
+  expires      timestamptz NOT NULL,
+  attempts     integer NOT NULL DEFAULT 0,
+  created_at   timestamptz NOT NULL,
+  sends        integer NOT NULL DEFAULT 1,       -- писем за текущий час
+  window_start timestamptz NOT NULL
+);
+
+-- Код подтверждения новой почты: пока не введён, старая почта остаётся
+CREATE TABLE IF NOT EXISTS email_codes (
+  user_id      uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  email        text NOT NULL,
+  code_hash    text NOT NULL,
+  expires      timestamptz NOT NULL,
+  attempts     integer NOT NULL DEFAULT 0,
+  created_at   timestamptz NOT NULL,
+  sends        integer NOT NULL DEFAULT 1,
+  window_start timestamptz NOT NULL
+);
