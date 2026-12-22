@@ -39,10 +39,10 @@
     const r = NZ.rates;
     const accs = (s.accounts || []).map((a) => {
       const bal = NZ.accBalance(s, a);
-      return '<li><button type="button" class="li li-btn" data-a="accOpen" data-v="' + a.id + '">' + accIcon(a) + '<span class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(t('acc.type.' + (a.type || 'other'))) + (a.cur !== 'KZT' ? ' · ≈ ' + esc(M(NZ.toKZT(bal, a.cur))) : '') + '</span></span><b>' + esc(NZ.fmtCur(bal, a.cur)) + '</b></button></li>';
+      return '<li><button type="button" class="li li-btn" data-a="accOpen" data-v="' + esc(a.id) + '">' + accIcon(a) + '<span class="grow"><b>' + esc(a.name) + '</b><span class="small muted block">' + esc(t('acc.type.' + (a.type || 'other'))) + (a.cur !== 'KZT' ? ' · ≈ ' + esc(M(NZ.toKZT(bal, a.cur))) : '') + '</span></span><b>' + esc(NZ.fmtCur(bal, a.cur)) + '</b></button></li>';
     }).join('');
     const loans = (s.loans || []).map((l) => ({ l, st: NZ.loanState(l, td) })).sort((a, b) => (a.st.done - b.st.done) || ((a.st.nextDue || '9') < (b.st.nextDue || '9') ? -1 : 1)).map(({ l, st }) =>
-      '<li><button type="button" class="li li-btn loan" data-a="loanOpen" data-v="' + l.id + '"><span class="grow stack-6"><span class="row-between"><b>' + esc(l.name) + '</b><b>' + (st.done ? '<span class="pill pill-ok">' + esc(t('loan.done')) + '</span>' : M(l.monthly) + esc(t('loan.perMonth'))) + '</b></span>' +
+      '<li><button type="button" class="li li-btn loan" data-a="loanOpen" data-v="' + esc(l.id) + '"><span class="grow stack-6"><span class="row-between"><b>' + esc(l.name) + '</b><b>' + (st.done ? '<span class="pill pill-ok">' + esc(t('loan.done')) + '</span>' : M(l.monthly) + esc(t('loan.perMonth'))) + '</b></span>' +
       (st.done ? '' : '<span class="bar"><i style="width:' + st.pct + '%"></i></span><span class="small muted">' + esc(t('loan.left', st.remaining, M(st.leftSum))) + ' · ' + esc(t('loan.next', NZ.fmtDate(st.nextDue))) + '</span>') +
       '</span></button></li>').join('');
     return '<header class="page-head"><h1 class="h2">' + esc(t('wal.title')) + '</h1></header>' +
@@ -62,7 +62,7 @@
     const s = S();
     const accs = s.accounts || [];
     return '<section class="card wal" aria-labelledby="wal-h"><div class="row-between"><h2 id="wal-h" class="h3">' + esc(t('wal.title')) + '</h2><a href="#wallet" class="link">' + (accs.length ? '<span class="sr">' + esc(t('wal.onAccounts')) + '</span><b class="wal-sum">' + M(NZ.netWorth(s).assets) + '</b>' : esc(t('wal.open'))) + icon('chev', 16) + '</a></div>' +
-      '<div class="wal-row">' + accs.map((a) => '<button type="button" class="wal-tile" data-a="accOpen" data-v="' + a.id + '">' + accIcon(a) + '<span class="wal-n">' + esc(a.name) + '</span><b>' + esc(NZ.fmtCur(NZ.accBalance(s, a), a.cur)) + '</b></button>').join('') +
+      '<div class="wal-row">' + accs.map((a) => '<button type="button" class="wal-tile" data-a="accOpen" data-v="' + esc(a.id) + '">' + accIcon(a) + '<span class="wal-n">' + esc(a.name) + '</span><b>' + esc(NZ.fmtCur(NZ.accBalance(s, a), a.cur)) + '</b></button>').join('') +
       '<button type="button" class="wal-tile wal-new" data-a="accNew" aria-label="' + esc(t('acc.new')) + '">+ ' + esc(t('acc.tile')) + '</button>' +
       (accs.length ? '' : '<p class="muted small">' + esc(t('wal.emptyHome')) + '</p>') + '</div></section>';
   };
@@ -77,10 +77,10 @@
     return [a ? a.name : t('acc.new'), '<form class="stack-14" data-form="acc">' +
       '<label class="field"><span>' + esc(t('acc.name')) + '</span><input id="acc-name" data-autofocus maxlength="40" value="' + esc(d.nameDraft != null ? d.nameDraft : a ? a.name : '') + '" placeholder="' + esc(t('acc.namePh')) + '" aria-invalid="' + !!d.err + '">' + (d.err ? '<span class="err">' + esc(d.err) + '</span>' : '') + '</label>' +
       '<div class="field"><span>' + esc(t('acc.typeL')) + '</span><div class="row-gap wrap">' + ACC_TYPES.map((k) => '<button type="button" class="chip-btn" data-a="accType" data-v="' + k + '" aria-pressed="' + (type === k) + '">' + esc(t('acc.type.' + k)) + '</button>').join('') + '</div></div>' +
-      '<div class="field"><span>' + esc(t('acc.cur')) + '</span><div class="seg seg-full" role="group">' + NZ.CURRENCIES.map((c) => '<button type="button" data-a="accCur" data-v="' + c + '" aria-pressed="' + (cur === c) + '">' + c + ' ' + NZ.CUR_SIGN[c] + '</button>').join('') + '</div></div>' +
+      '<div class="field"><span>' + esc(t('acc.cur')) + '</span><div class="seg seg-full" role="group">' + NZ.CURRENCIES.map((c) => '<button type="button" data-a="accCur" data-v="' + esc(c) + '" aria-pressed="' + (cur === c) + '">' + c + ' ' + NZ.CUR_SIGN[c] + '</button>').join('') + '</div></div>' +
       '<label class="field"><span>' + esc(t('acc.balance', NZ.CUR_SIGN[cur])) + '</span><input id="acc-bal" inputmode="decimal" value="' + esc(d.balDraft != null ? d.balDraft : bal === '' ? '' : String(Math.round(bal * 100) / 100)) + '"><span class="hint">' + esc(cur === 'KZT' ? t('acc.balHint') : t('acc.balHintCur')) + '</span></label>' +
       '<button class="btn btn-primary btn-lg" type="submit">' + esc(t('c.save')) + '</button>' +
-      (a ? '<button type="button" class="btn btn-danger-t" data-a="accDel" data-v="' + a.id + '">' + icon('trash', 18) + esc(t('acc.del')) + '</button>' : '') + '</form>'];
+      (a ? '<button type="button" class="btn btn-danger-t" data-a="accDel" data-v="' + esc(a.id) + '">' + icon('trash', 18) + esc(t('acc.del')) + '</button>' : '') + '</form>'];
   }
   EXT.sheets.acc = sheetAcc;
   Object.assign(EXT.actions, {
@@ -134,7 +134,7 @@
       '<label class="field"><span>' + esc(t('loan.nextDate')) + '</span><input id="ln-next" type="date" value="' + esc(nextDef) + '"></label>' +
       '<p class="small muted">' + esc(t('loan.hint')) + '</p>' +
       '<button class="btn btn-primary btn-lg" type="submit">' + esc(t('c.save')) + '</button>' +
-      (l ? '<button type="button" class="btn btn-danger-t" data-a="loanDel" data-v="' + l.id + '">' + icon('trash', 18) + esc(t('loan.del')) + '</button>' : '') + '</form>'];
+      (l ? '<button type="button" class="btn btn-danger-t" data-a="loanDel" data-v="' + esc(l.id) + '">' + icon('trash', 18) + esc(t('loan.del')) + '</button>' : '') + '</form>'];
   }
   EXT.sheets.loan = sheetLoan;
   Object.assign(EXT.actions, {
@@ -177,7 +177,7 @@
     const accs = (s.accounts || []).filter((x) => x.cur === 'KZT');
     let h = '';
     if (accs.length) {
-      h += '<div class="field"><span>' + esc(t('acc.from')) + '</span><div class="row-gap wrap">' + [{ id: '', name: t('acc.none') }].concat(accs).map((x) => '<button type="button" class="chip-btn" data-a="addAcc" data-v="' + x.id + '" aria-pressed="' + ((a.acc || '') === x.id) + '">' + esc(x.name) + '</button>').join('') + '</div></div>';
+      h += '<div class="field"><span>' + esc(t('acc.from')) + '</span><div class="row-gap wrap">' + [{ id: '', name: t('acc.none') }].concat(accs).map((x) => '<button type="button" class="chip-btn" data-a="addAcc" data-v="' + esc(x.id) + '" aria-pressed="' + ((a.acc || '') === x.id) + '">' + esc(x.name) + '</button>').join('') + '</div></div>';
     }
     if (s.family && s.family.family) h += '<label class="check"><input type="checkbox" data-ch="addFam" ' + (a.fam ? 'checked' : '') + '><span>' + esc(t('fam.mark', s.family.family.name)) + '</span></label>';
     return h;
@@ -524,7 +524,7 @@
       (lim ? '<div class="bar bar-light"><i style="width:' + pct + '%"></i></div><span class="small">' + esc(st.total > lim ? t('fam.over', M(st.total - lim)) : t('fam.left', M(lim - st.total), M(lim))) + '</span>' : '<span class="small">' + esc(t('fam.noLimit')) + '</span>') + '</section>' +
       '<section class="card stack-10"><div class="row-between"><h2 class="h3">' + esc(t('fam.members')) + '</h2><button type="button" class="btn btn-sm" data-a="famInvite">' + esc(t('fam.invite')) + '</button></div>' +
       (ui().famCode ? '<p class="note">' + esc(t('fam.codeIs', ui().famCode)) + '</p>' : '') +
-      '<ul class="list">' + f.members.map((m) => '<li class="li">' + NZ.avatarHtml('', m) + '<span class="grow"><b>' + esc(m.name) + (m.me ? ' (' + esc(t('fam.me')) + ')' : '') + '</b><span class="small muted block">' + esc(m.owner ? t('fam.owner') : t('fam.member')) + '</span></span><b>' + M(st.by[m.id] || 0) + '</b>' + (f.family.isOwner && !m.me ? '<button type="button" class="icon-btn icon-btn-sm" data-a="famKick" data-v="' + m.id + '" aria-label="' + esc(t('fam.kick', m.name)) + '">' + icon('close', 16) + '</button>' : '') + '</li>').join('') + '</ul></section>' +
+      '<ul class="list">' + f.members.map((m) => '<li class="li">' + NZ.avatarHtml('', m) + '<span class="grow"><b>' + esc(m.name) + (m.me ? ' (' + esc(t('fam.me')) + ')' : '') + '</b><span class="small muted block">' + esc(m.owner ? t('fam.owner') : t('fam.member')) + '</span></span><b>' + M(st.by[m.id] || 0) + '</b>' + (f.family.isOwner && !m.me ? '<button type="button" class="icon-btn icon-btn-sm" data-a="famKick" data-v="' + esc(m.id) + '" aria-label="' + esc(t('fam.kick', m.name)) + '">' + icon('close', 16) + '</button>' : '') + '</li>').join('') + '</ul></section>' +
       (f.family.isOwner ? '<section class="card stack-10"><form class="stack-10" data-form="famLimit"><label class="field"><span>' + esc(t('fam.limitL')) + '</span><input id="fam-limit" inputmode="numeric" value="' + esc(lim ? grp(lim) : '') + '"></label><button class="btn btn-sm" type="submit">' + esc(t('c.save')) + '</button></form></section>' : '') +
       '<section class="card stack-10"><h2 class="h3">' + esc(t('fam.ops')) + '</h2><p class="small muted">' + esc(t('fam.how')) + '</p>' + (recent ? '<ul class="list">' + recent + '</ul>' : '<p class="muted small">' + esc(t('fam.none')) + '</p>') + '</section>' +
       '<button type="button" class="btn btn-danger-t" data-a="famLeave">' + esc(t('fam.leave')) + '</button>';

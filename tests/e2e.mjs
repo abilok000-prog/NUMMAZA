@@ -639,6 +639,22 @@ ok(await st6((n) => { const s = NZ.app.state; return s.txs.length === n && s.acc
 ok(await p6.locator('#ops-list [data-a="openTx"]').count() === 100, 'большой список показан порцией по 100');
 await p6.locator('[data-a="opsMore"]').click();
 ok(await p6.locator('#ops-list [data-a="openTx"]').count() === 200, '«Показать ещё» добавляет следующую сотню');
+// Своя ежемесячная запись без названия: смена категории не задевает ручные траты
+const setc = await st6(() => {
+  const S = NZ.app.state; const d = NZ.today();
+  S.repeats.push({ id: 'rq', amount: -900, merchant: 'Продукты', cat: 'groceries', day: 4, start: d, skip: [] });
+  const base = { date: d, amount: -900, raw: 'Продукты', merchant: 'Продукты', op: 'manual', cat: 'groceries', own: false, confidence: 1 };
+  S.txs.push({ ...base, id: 'rep_rq_x', source: 'repeat', rep: 'rq' }, { ...base, id: 'mq', source: 'manual' });
+  NZ.app.openSheet('tx', { id: 'rep_rq_x' });
+  NZ.app.A.setCat({ dataset: { v: 'home' } });
+  const T = NZ.app.state;
+  return [T.txs.find((x) => x.id === 'rep_rq_x').cat, T.txs.find((x) => x.id === 'mq').cat, T.repeats.find((x) => x.id === 'rq').cat, Object.keys(T.rules).length];
+});
+ok(setc[0] === 'home' && setc[1] === 'groceries' && setc[2] === 'home', 'категория ежемесячной записи не меняет чужие операции: ' + setc.join(', '));
+// Выход, пока на экране ещё висит «Отменить»
+ok(await p6.locator('.toast-in button').count() === 1, 'перед выходом «Отменить» на экране');
+await st6(() => NZ.app.A.logout());
+ok(await p6.locator('.toast-in').count() === 0 && await st6(() => NZ.app.state.session === false), 'после выхода «Отменить» пропадает и не открывает аккаунт');
 errors.push(...(await st6(() => NZ.missing)).map((k) => 'нет строки ' + k));
 await c16.close();
 

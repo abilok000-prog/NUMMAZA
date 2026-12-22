@@ -201,6 +201,43 @@
     try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
   };
   NZ.wipe = function () { NZ.useCats([]); try { localStorage.removeItem(KEY); } catch (e) { /* хранилище недоступно */ } };
+  /* Отмена: before — до действия, after — сразу после него, now — сейчас.
+     Возвращаются записи, которые изменило действие; пришедшее с других устройств остаётся. */
+  NZ.undoState = function (before, after, now) {
+    // Сравниваем по содержанию: с сервера та же запись возвращается с другим порядком полей
+    const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().map((k) => [k, canon(v[k])]) : v);
+    const key = (v) => JSON.stringify(canon(v));
+    const same = (a, b) => key(a) === key(b);
+    const out = JSON.parse(JSON.stringify(now));
+    const pick = (b, a, c) => (same(b, a) || !same(a, c) ? c : b);
+    const byId = (x) => Array.isArray(x) && x.every((y) => y && typeof y === 'object' && y.id !== undefined);
+    const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+    const merge = (b, a, c) => {
+      if (same(b, a)) return c;
+      if (same(a, c)) return b;
+      if (byId(b) && byId(a) && byId(c)) {
+        const find = (l, id) => l.find((x) => x.id === id);
+        const list = [];
+        c.forEach((x) => { const v = pick(find(b, x.id), find(a, x.id), x); if (v !== undefined) list.push(v); });
+        b.forEach((x, i) => { if (!find(c, x.id) && !find(a, x.id)) list.splice(Math.min(i, list.length), 0, x); });
+        return list;
+      }
+      if (isMap(b) && isMap(a) && isMap(c)) {
+        const o = {};
+        new Set(Object.keys(c).concat(Object.keys(b))).forEach((k) => { const v = pick(b[k], a[k], c[k]); if (v !== undefined) o[k] = v; });
+        return o;
+      }
+      return c;
+    };
+    new Set(Object.keys(before).concat(Object.keys(now))).forEach((k) => {
+      if (k === 'sync' || k === 'session' || k === 'auth') return; // очередь отправки и вход не откатываем
+      const v = merge(before[k], after[k], now[k]);
+      if (v === undefined) delete out[k]; else out[k] = v;
+    });
+    if (!same(after.txs, now.txs)) out.txs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return out;
+  };
+
   NZ.uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
   NZ.hash = async function (salt, pw) {
@@ -285,8 +322,13 @@
   const skipped = (r, ym) => (r.skip || []).includes(ym);
   const addSkip = (r, ym) => { if (!skipped(r, ym)) r.skip = (r.skip || []).concat(ym).sort(); };
   // Та же операция из выписки или уведомления: ±3 дня, та же сумма, та же категория или магазин. t.rep — уже занята другим повтором.
+  // «Другое» и переводы — слишком общие категории: одной суммы мало, нужен тот же магазин
+  NZ.vagueCat = (c) => c === 'other' || c === 'other_in' || c === 'transfers';
+  const shopKey = (x) => NZ.merchantKey(x.merchant || x.raw);
+  const otherRep = (state, r, t) => (state.repeats || []).some((o) => o.id !== r.id && o.amount === t.amount && shopKey(o) === shopKey(t));
   const twinOf = (state, r, date) => state.txs.find((t) => (t.source === 'statement' || t.source === 'push') && !t.own && !t.rep && t.amount === r.amount &&
-    Math.abs(NZ.daysBetween(t.date, date)) <= 3 && (t.cat === r.cat || NZ.merchantKey(t.merchant || t.raw) === NZ.merchantKey(r.merchant)));
+    Math.abs(NZ.daysBetween(t.date, date)) <= 3 &&
+    (shopKey(t) === shopKey(r) || (t.cat === r.cat && !NZ.vagueCat(r.cat) && !otherRep(state, r.rep ? { id: r.rep } : r, t))));
 
   // Создать записи, срок которых наступил. Возвращает, сколько всего изменилось (0 — сохранять не нужно).
   NZ.applyRepeats = function (state, today) {
@@ -338,12 +380,23 @@
   };
   // Удалить загруженную выписку. Месяцы, которые она закрывала вместо повтора, снова открываются.
   NZ.removeImport = function (state, impId) {
+    const reopened = [];
     state.txs.filter((t) => t.importId === impId && t.rep).forEach((t) => {
       const r = (state.repeats || []).find((x) => x.id === t.rep);
-      if (r && r.skip) r.skip = r.skip.filter((ym) => Math.abs(NZ.daysBetween(NZ.repeatDate(r, ym), (t.orig || t).date)) > 6);
+      if (r && r.skip) r.skip = r.skip.filter((ym) => {
+        const far = Math.abs(NZ.daysBetween(NZ.repeatDate(r, ym), (t.orig || t).date)) > 6;
+        if (!far) reopened.push(NZ.repeatId(r, ym));
+        return far;
+      });
     });
     state.txs = state.txs.filter((t) => t.importId !== impId);
     state.imports = state.imports.filter((i) => i.id !== impId);
+    // Возвращаем ежемесячные записи, которые эта выписка заменила. Время у них обычное, а не «дата записи»:
+    // иначе на сервере победит прежнее удаление и запись пропадёт на всех устройствах
+    if (reopened.length) {
+      NZ.applyRepeats(state, NZ.today());
+      reopened.forEach((id) => NZ.repFresh.delete(id));
+    }
   };
 
   // Будущие ежемесячные расходы в [from, to): без уже созданных, пропущенных, пришедших из банка и без рассрочек с тем же платежом

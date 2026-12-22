@@ -26,7 +26,9 @@ async function device(name, url = base) {
   // «Failed to load resource» браузер пишет сам на ожидаемые ответы 401/409 и при отключённой сети — это не ошибки приложения
   page.on('console', (m) => { if ((m.type() === 'error' && !/Failed to load resource/.test(m.text())) || (m.type() === 'warning' && /i18n/.test(m.text()))) errors.push(name + ' ' + m.type() + ': ' + m.text()); });
   await page.goto(url);
-  return { ctx, page, text: () => page.locator('#app').innerText(), sync: () => page.evaluate(() => window.NZ.sync.run()), state: (f) => page.evaluate(f) };
+  return { ctx, page, text: () => page.locator('#app').innerText(), 
+    // run() сразу отвечает busy, если фоновый обмен уже идёт, — тогда ждём и запускаем свой
+    sync: () => page.evaluate(async () => { let r; for (let i = 0; i < 50; i++) { r = await window.NZ.sync.run(); if (!r || !r.busy) return r; await new Promise((k) => setTimeout(k, 100)); } throw new Error('обмен не закончился за 5 с'); }), state: (f) => page.evaluate(f) };
 }
 const LOGIN = '+7 701 555 44 33';
 // Фото для профиля: рисуем JPEG 900×600 прямо в браузере

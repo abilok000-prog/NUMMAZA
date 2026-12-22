@@ -396,11 +396,12 @@
     const gone = new Set();
     const used = new Set();
     const key = (t) => NZ.merchantKey(t.merchant || t.raw);
-    existing.forEach((x) => {
-      if (x.source !== 'repeat') return;
+    // Сначала тот же магазин, потом та же категория: «Интернет» и «Вода» по одной цене не перепутаются
+    [true, false].forEach((byShop) => existing.forEach((x) => {
+      if (x.source !== 'repeat' || gone.has(x.id)) return;
       const o = bankView(x);
       const near = (t) => Math.min(Math.abs(NZ.daysBetween(t.date, x.date)), Math.abs(NZ.daysBetween(t.date, o.date)));
-      const hit = added.filter((t) => !used.has(t) && !t.transfer && (t.amount === x.amount || t.amount === o.amount) && near(t) <= 3 && (t.cat === x.cat || (key(x) && key(x) === key(t))))
+      const hit = added.filter((t) => !used.has(t) && !t.transfer && (t.amount === x.amount || t.amount === o.amount) && near(t) <= 3 && (byShop ? key(x) && key(x) === key(t) : t.cat === x.cat && !NZ.vagueCat(x.cat)))
         .sort((a, b) => near(a) - near(b))[0];
       if (!hit) return;
       used.add(hit); gone.add(x.id); if (x.rep) hit.rep = x.rep;
@@ -409,7 +410,7 @@
       const ym = /_(\d{4}-\d{2})$/.exec(x.id || '');
       const month = ym ? ym[1] : o.date.slice(0, 7);
       if (rep && !(rep.skip || []).includes(month)) rep.skip = (rep.skip || []).concat(month);
-    });
+    }));
     return { kept: existing.filter((x) => !gone.has(x.id)), replaced: gone.size };
   };
 

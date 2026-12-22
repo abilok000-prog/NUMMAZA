@@ -191,6 +191,8 @@ export function authRouter(db, opts = {}) {
     const { email: raw, lang } = req.body || {};
     const email = typeof raw === 'string' ? raw.trim().toLowerCase() : null;
     if (email === null || (email && (!EMAIL_RE.test(email) || email.length > 120))) return res.status(400).json({ error: 'validation', fields: { email: 'invalid' } });
+    // В версии 1.5 нет поля для кода из письма: лучше ошибка, чем «сохранено» без почты
+    if (email && (req.body || {}).v !== 2) return res.status(400).json({ error: 'update_app' });
     let user = (await db.query('SELECT * FROM users WHERE id=$1', [req.userId])).rows[0];
     const done = (pending) => res.json({ ok: true, mail: mailOn(), pending, user: publicUser(user) });
     if (!email) {

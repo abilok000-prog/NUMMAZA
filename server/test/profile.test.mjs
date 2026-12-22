@@ -68,14 +68,14 @@ test('семья: в участниках есть фото', async () => {
 test('синхронизация принимает свои категории и ежемесячные операции', async () => {
   const u = await reg('+77020000003');
   const changes = ['cat', 'rep'].map((kind) => ({ kind, id: kind + '1', data: { id: kind + '1' }, updatedAt: 1 }));
-  const s = await call('POST', '/api/sync', { cursor: 0, changes }, u.accessToken);
+  const s = await call('POST', '/api/sync', { v: 2, cursor: 0, changes }, u.accessToken);
   assert.equal(s.body.applied, 2);
   assert.deepEqual(s.body.changes.map((c) => c.kind), ['cat', 'rep']);
 });
 
 test('почта: код на новый адрес, старый работает до подтверждения, занятую нельзя', async () => {
   const u = await reg('+77020000004');
-  const set = (email) => call('PUT', '/api/me/email', { email, lang: 'en' }, u.accessToken);
+  const set = (email) => call('PUT', '/api/me/email', { v: 2, email, lang: 'en' }, u.accessToken);
   const verify = (code) => call('POST', '/api/me/email/verify', { code }, u.accessToken);
   assert.equal((await verify('123456')).body.error, 'code_expired');
   assert.equal((await set('old@mail.kz')).body.pending, true);
@@ -101,7 +101,7 @@ test('почта: код на новый адрес, старый работае
   await reg('taken@mail.kz');
   assert.equal((await set('Taken@mail.kz')).body.error, 'email_taken', 'чужой логин');
   const v = await reg('+77020000005');
-  assert.equal((await call('PUT', '/api/me/email', { email: 'old@mail.kz' }, v.accessToken)).status, 409, 'чужая почта восстановления');
+  assert.equal((await call('PUT', '/api/me/email', { v: 2, email: 'old@mail.kz' }, v.accessToken)).status, 409, 'чужая почта восстановления');
   const removed = await set('');
   assert.equal(removed.body.user.email, null);
   assert.equal(removed.body.user.emailVerified, false);
@@ -109,7 +109,7 @@ test('почта: код на новый адрес, старый работае
 
 test('почта: не больше 5 писем в час; ошибка отправки не заставляет ждать', async () => {
   const u = await reg('+77020000006');
-  const set = () => call('PUT', '/api/me/email', { email: 'limit@mail.kz' }, u.accessToken);
+  const set = () => call('PUT', '/api/me/email', { v: 2, email: 'limit@mail.kz' }, u.accessToken);
   mailFails = true;
   assert.equal((await set()).status, 502);
   mailFails = false;
@@ -184,10 +184,35 @@ test('письма без бирюзового; без настроек Brevo ma
   base = `http://127.0.0.1:${s2.address().port}`;
   try {
     const u = await reg('+77020000009');
-    const r = await call('PUT', '/api/me/email', { email: 'dev@mail.kz' }, u.accessToken);
+    const r = await call('PUT', '/api/me/email', { v: 2, email: 'dev@mail.kz' }, u.accessToken);
     assert.deepEqual([r.body.mail, r.body.pending], [false, true]);
     assert.equal((await call('POST', '/api/auth/forgot', { login: 'nobody@mail.kz' })).body.mail, false);
     assert.match(lines.join('\n'), /dev@mail\.kz[\s\S]*\d{6}/, 'код только в логе');
     assert.ok(!JSON.stringify(r.body).includes(/(\d{6})/.exec(lines.join('\n'))[1]));
   } finally { console.log = log; base = prev; s2.close(); }
+});
+
+test('версия 1.5: своих категорий не видит, но и не портит их', async () => {
+  const u = await reg('+77020000077');
+  const sync = (body) => call('POST', '/api/sync', { cursor: 0, changes: [], ...body }, u.accessToken).then((r) => r.body.changes);
+  await sync({ v: 2, changes: [
+    { kind: 'cat', id: 'c_x', data: { id: 'c_x', name: 'Гараж' }, updatedAt: 1 },
+    { kind: 'envelope', id: 'c_x', data: { limit: 5 }, updatedAt: 1 },
+    { kind: 'rule', id: 'гараж', data: { cat: 'c_x' }, updatedAt: 1 },
+    { kind: 'tx', id: 't1', data: { id: 't1', amount: -5, cat: 'c_x' }, updatedAt: 1 },
+    { kind: 'tx', id: 't2', data: { id: 't2', amount: 5, cat: 'c_x' }, updatedAt: 1 }] });
+  const old = await sync({});
+  assert.deepEqual(old.map((c) => [c.kind, c.id, c.data.cat]), [['rule', 'гараж', 'other'], ['tx', 't1', 'other'], ['tx', 't2', 'other_in']]);
+  await sync({ changes: [{ kind: 'tx', id: 't1', data: { id: 't1', amount: -7, cat: 'other' }, updatedAt: 2 }, { kind: 'tx', id: 't2', data: { id: 't2', amount: 5, cat: 'salary' }, updatedAt: 2 }] });
+  const now = await sync({ v: 2 });
+  const byId = Object.fromEntries(now.filter((c) => c.kind === 'tx').map((c) => [c.id, c.data]));
+  assert.deepEqual([byId.t1.amount, byId.t1.cat, byId.t2.cat], [-7, 'c_x', 'salary']);
+  assert.ok(now.some((c) => c.kind === 'cat'));
+});
+
+test('версия 1.5: привязка почты отвечает «обновите приложение», а не ложным успехом', async () => {
+  const u = await reg('+77020000078');
+  const sent = mails.length;
+  const r = await call('PUT', '/api/me/email', { email: 'old-app@mail.kz' }, u.accessToken);
+  assert.deepEqual([r.status, r.body.error, mails.length], [400, 'update_app', sent]);
 });

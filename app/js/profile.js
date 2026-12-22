@@ -298,7 +298,7 @@
     if (m.busy) return;
     m.busy = true; m.err = ''; m.note = ''; app().render();
     try {
-      const r = await NZ.api.call('/me/email', { method: 'PUT', body: { email, lang: NZ.lang } });
+      const r = await NZ.api.call('/me/email', { method: 'PUT', body: { email, lang: NZ.lang, v: 2 } });
       meGen++;
       applyUser(r.user);
       if (r.pending && r.mail) { Object.assign(m, { step: 'code', value: email.trim().toLowerCase(), code: '', until: Date.now() + RESEND_MS }); }

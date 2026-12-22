@@ -23,7 +23,7 @@
   NZ.catGrid = function (list, action, selected, addKind) {
     const kind = ' data-kind="' + addKind + '" data-act="' + action + '"';
     return '<div class="cats" role="group" aria-label="' + esc(t('catS.title')) + '">' +
-      list.map((c) => '<button type="button" class="cat" data-a="' + action + '" data-v="' + c + '"' + (selected === undefined ? '' : ' aria-pressed="' + (selected === c) + '"') + '>' + NZ.catIcon(c, 20) + '<span>' + esc(NZ.catName(c)) + '</span></button>').join('') +
+      list.map((c) => '<button type="button" class="cat" data-a="' + action + '" data-v="' + esc(c) + '"' + (selected === undefined ? '' : ' aria-pressed="' + (selected === c) + '"') + '>' + NZ.catIcon(c, 20) + '<span>' + esc(NZ.catName(c)) + '</span></button>').join('') +
       (addKind ? '<button type="button" class="cat cat-new" data-a="catNew"' + kind + ' aria-label="' + esc(t('ucat.newT')) + '"><i class="cat-ic">' + icon('plus', 20) + '</i><span>' + esc(t('ucat.own')) + '</span></button>' : '') + '</div>' +
       (addKind && NZ.userCats().length ? '<button type="button" class="link small cats-my" data-a="catList">' + esc(t('ucat.list')) + icon('chev', 14) + '</button>' : '');
   };
@@ -43,7 +43,7 @@
     const st = envState(e);
     const sum = M(e.left);
     const note = st === 'almost' ? t(e.left ? 'env.almost' : 'env.gone') : '';
-    return '<li><button type="button" class="env" data-a="envOpen" data-v="' + e.cat + '">' + envArt(e.limit ? e.left / e.limit : 0, st) +
+    return '<li><button type="button" class="env" data-a="envOpen" data-v="' + esc(e.cat) + '">' + envArt(e.limit ? e.left / e.limit : 0, st) +
       '<span class="env-n">' + NZ.catIcon(e.cat, 16) + '<span>' + esc(NZ.catName(e.cat)) + '</span></span>' +
       '<b class="env-v' + (sum.length > 10 ? ' is-long' : '') + (st === 'over' ? ' neg' : '') + '">' + sum + '</b>' +
       '<span class="env-of">' + esc(e.limit ? t('env.of', M(e.limit)) : t('env.noLimit')) + '</span>' + (note ? '<span class="env-of warn-t">' + esc(note) + '</span>' : '') + '</button></li>';
@@ -68,7 +68,7 @@
     const over = NZ.sum(env, (e) => Math.max(0, -e.left));
     const tip = NZ.tips(Object.assign({}, S(), { dismissed: {} }), td).find((x) => x.kind === 'env');
     return head + '<section class="env-top"><span class="muted">' + esc(t('env.leftH')) + '</span><b class="env-sum">' + M(left) + '</b><span class="muted small">' + esc(t('env.spent', M(NZ.sum(env, (e) => e.spent))) + ' · ' + t('env.toPay', NZ.period(td, S().profile.payday).daysLeft)) + '</span>' + (over ? '<span class="small neg">' + esc(t('env.overAll', M(over))) + '</span>' : '') + '</section>' +
-      (tip ? '<section class="env-tip"><p>' + esc(t('env.move', M(tip.amount), NZ.catName(tip.from), NZ.catName(tip.cat))) + '</p><button type="button" class="btn btn-sm" data-a="envMove" data-from="' + tip.from + '" data-to="' + tip.cat + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '') +
+      (tip ? '<section class="env-tip"><p>' + esc(t('env.move', M(tip.amount), NZ.catName(tip.from), NZ.catName(tip.cat))) + '</p><button type="button" class="btn btn-sm" data-a="envMove" data-from="' + esc(tip.from) + '" data-to="' + esc(tip.cat) + '" data-v="' + tip.amount + '">' + esc(t('env.moveBtn')) + '</button></section>' : '') +
       '<ul class="env-grid">' + env.map(envTile).join('') + '</ul>' + incomeCard(NZ.sum(env, (e) => e.limit), goalsMonthly());
   };
 
@@ -97,7 +97,7 @@
     return [NZ.catName(c), '<div class="env-in">' + envArt(e.limit ? e.left / e.limit : 0, st) + '<div class="grow"><span class="small muted">' + esc(t('env.leftL')) + '</span><b class="env-sum' + (st === 'over' ? ' neg' : '') + '">' + M(e.left) + '</b><span class="small muted">' + esc(e.limit ? t('env.spentOf', M(e.spent), M(e.limit)) : t('env.spent', M(e.spent))) + '</span>' + (st === 'almost' ? '<span class="small warn-t">' + esc(t(e.left ? 'env.almost' : 'env.gone')) + '</span>' : '') + '</div></div>' +
       '<form class="stack-10" data-form="env"><label class="field"><span>' + esc(t('env.limitL')) + '</span><input id="env-lim" inputmode="numeric" ' + (e.limit ? '' : 'data-autofocus ') + 'value="' + esc(grp(ui().sheetData.v != null ? ui().sheetData.v : S().envelopes[c])) + '" aria-invalid="' + !!err + '">' + (avg ? '<span class="hint">' + esc(t('env.limitHint', M(Math.round(avg / 100) * 100))) + '</span>' : '') + (err ? '<span class="err">' + esc(err) + '</span>' : '') + '</label><button class="btn btn-primary" type="submit">' + esc(t('c.save')) + '</button></form>' +
       '<section><h3 class="h4">' + esc(t('env.ops')) + '</h3>' + (ops.length ? '<ul class="list">' + ops.slice(0, 20).map(app().txRow).join('') + '</ul>' : '<p class="muted small">' + esc(t('env.noOps')) + '</p>') + '</section>' +
-      (NZ.cat(c).custom ? btn('', 'catEdit', t('ucat.editBtn'), ' data-v="' + c + '"') : '') + btn('btn-danger-t', 'envRemove', t('env.remove'), ' data-v="' + c + '"')];
+      (NZ.cat(c).custom ? btn('', 'catEdit', t('ucat.editBtn'), ' data-v="' + esc(c) + '"') : '') + btn('btn-danger-t', 'envRemove', t('env.remove'), ' data-v="' + esc(c) + '"')];
   };
   EXT.forms.env = function () {
     const c = ui().sheetData.cat;
@@ -157,7 +157,7 @@
       '<p class="goal-p ' + (late || st.status === 'behind' ? 'warn-t' : st.status === 'ahead' ? 'pos' : '') + '">' + esc(plan) + '</p>' +
       '<dl class="goal-f">' + rows.map(([l, v]) => '<div><dt>' + esc(l) + '</dt><dd>' + esc(v) + '</dd></div>').join('') + '</dl>' +
       (!late && st.status === 'behind' && shift > 0 ? '<p class="small muted">' + esc(t('goal.twoWays', M(g.monthly), t('c.months', shift))) + '</p>' : '') +
-      '<div class="row-gap">' + btn('btn-primary grow', 'goalAdd', t('goal.contribute'), ' data-v="' + g.id + '"') + btn('', 'goalEdit', t('c.edit'), ' data-v="' + g.id + '"') + '</div>' +
+      '<div class="row-gap">' + btn('btn-primary grow', 'goalAdd', t('goal.contribute'), ' data-v="' + esc(g.id) + '"') + btn('', 'goalEdit', t('c.edit'), ' data-v="' + esc(g.id) + '"') + '</div>' +
       (last.length ? '<div><h3 class="small muted goal-h">' + esc(t('goal.last')) + '</h3><ul class="goal-l">' + last.map((h) => '<li><span class="muted">' + esc(NZ.fmtDate(h.date)) + '</span><b>' + M(h.amount, { sign: true }) + '</b></li>').join('') + '</ul></div>' : '') + '</article>';
   }
   EXT.views.goals = function () {
@@ -179,7 +179,7 @@
     return [g ? t('goal.editT') : t('goal.newT'), '<form class="stack-14" data-form="goal"><label class="field"><span>' + esc(t('goal.name')) + '</span><input id="g-name" maxlength="60" data-autofocus value="' + esc(v.name) + '" placeholder="' + esc(t('goal.namePh')) + '" aria-invalid="' + !!e.name + '">' + (e.name ? '<span class="err">' + esc(e.name) + '</span>' : '') + '</label>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('goal.target')) + '</span><input id="g-target" inputmode="numeric" data-in="goalCalc" value="' + esc(grp(v.target)) + '" aria-invalid="' + !!e.target + '">' + (e.target ? '<span class="err">' + esc(e.target) + '</span>' : '') + '</label><label class="field"><span>' + esc(t('goal.saved')) + '</span><input id="g-saved" inputmode="numeric" data-in="goalCalc" value="' + esc(grp(v.saved) || '0') + '"></label></div>' +
       '<div class="grid-2"><label class="field"><span>' + esc(t('goal.deadline')) + '</span><input id="g-dl" type="month" data-ch="goalCalc" min="' + NZ.addMonths(NZ.ym(today()), 1) + '" value="' + esc(v.dl) + '"></label><label class="field"><span>' + esc(t('goal.monthly')) + '</span><input id="g-monthly" inputmode="numeric" value="' + esc(grp(v.monthly)) + '"><span class="hint" id="g-hint"></span></label></div>' +
-      '<button class="btn btn-primary btn-lg" type="submit">' + esc(g ? t('c.save') : t('goal.create')) + '</button>' + (g ? btn('btn-danger-t', 'goalDel', t('goal.del'), ' data-v="' + g.id + '"') : '') + '</form>'];
+      '<button class="btn btn-primary btn-lg" type="submit">' + esc(g ? t('c.save') : t('goal.create')) + '</button>' + (g ? btn('btn-danger-t', 'goalDel', t('goal.del'), ' data-v="' + esc(g.id) + '"') : '') + '</form>'];
   };
   EXT.sheets.goalAdd = function () {
     const g = S().goals.find((x) => x.id === ui().sheetData.id);
@@ -230,7 +230,7 @@
       '<fieldset class="field"><legend>' + esc(t('ucat.color')) + '</legend><div class="picks picks-c">' + pick('color', NZ.PICK_COLORS, (x) => '<i style="background:' + x + '"></i>', t('ucat.colors')) + '</div></fieldset>' +
       (d.kind === 'exp' ? '<label class="field"><span>' + esc(t('ucat.words')) + '</span><input id="uc-words" data-in="ucat" data-f="words" autocomplete="off" value="' + esc(v.words) + '" placeholder="Anytime"><span class="hint">' + esc(t('ucat.wordsHint')) + '</span></label>' : '') +
       (d.kind === 'exp' && !d.id ? '<label class="field"><span>' + esc(t('ucat.limit')) + '</span><input id="uc-limit" data-in="ucat" data-f="limit" inputmode="numeric" value="' + esc(v.limit) + '" aria-invalid="' + !!e.limit + '">' + err('limit') + '</label>' : '') +
-      '<button class="btn btn-primary btn-lg" type="submit">' + esc(t(d.id ? 'c.save' : 'ucat.create')) + '</button>' + (d.id ? btn('btn-danger-t', 'catDel', t('ucat.del'), ' data-v="' + d.id + '"') : '') + '</form>'];
+      '<button class="btn btn-primary btn-lg" type="submit">' + esc(t(d.id ? 'c.save' : 'ucat.create')) + '</button>' + (d.id ? btn('btn-danger-t', 'catDel', t('ucat.del'), ' data-v="' + esc(d.id) + '"') : '') + '</form>'];
   };
   EXT.input.ucat = function (el) { ui().sheetData.v[el.dataset.f] = el.value; };
   EXT.actions.catPick = function (el) {

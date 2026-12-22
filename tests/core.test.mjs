@@ -316,6 +316,8 @@ test('данные 1.5 открываются без потерь', () => {
 });
 
 /* ---------- Синхронизация: сервер в памяти по правилам server/routes/sync.js ---------- */
+// PostgreSQL (jsonb) возвращает поля записи в другом порядке
+const jsonb = (v) => (Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((x, y) => x.length - y.length || (x < y ? -1 : 1)).map((k) => [k, jsonb(v[k])])) : v);
 function server() {
   const recs = new Map(); let seq = 0;
   return { recs, sync({ cursor, changes }) {
@@ -324,7 +326,7 @@ function server() {
       if (!r || r.updatedAt < c.updatedAt) recs.set(k, { ...c, data: c.deleted ? null : c.data, seq: ++seq });
     });
     const out = [...recs.values()].filter((r) => r.seq > cursor).sort((a, b) => a.seq - b.seq);
-    return Promise.resolve({ cursor: out.length ? out[out.length - 1].seq : cursor, more: false, changes: plain(out) });
+    return Promise.resolve({ cursor: out.length ? out[out.length - 1].seq : cursor, more: false, changes: jsonb(plain(out)) });
   } };
 }
 function client(srv, extra) {
@@ -398,4 +400,74 @@ test('sync: отмена удаления возвращает запись на
   a.NZ.app.state = back; a.NZ.save(back);
   await settle(a, b);
   same([a.s.txs.length, b.s.txs.length], [1, 1]);
+});
+
+/* ---------- Ошибки, найденные при проверке перед выпуском 1.6 ---------- */
+test('sync: после обновления с 1.5 пропущенные категории и повторы приходят, очередь цела', async () => {
+  const { srv, a } = await pair();
+  const c = client(srv);
+  c.s.sync.cursor = Math.max(...[...srv.recs.values()].map((r) => r.seq)); // 1.5 сдвинула курсор, а категории пропустила
+  c.s.txs.push(tx('2026-11-10', -500, 'Своя', 'cafe', { source: 'manual' })); c.NZ.save(c.s);
+  await c.sync(); await a.sync();
+  same(c.s.cats, [CAR]); same(c.s.repeats, [RENT]);
+  assert.ok(a.s.txs.some((x) => x.merchant === 'Своя'));
+  assert.equal(c.s.sync.v, 16);
+});
+
+test('отмена не трогает операции, пришедшие с другого устройства', async () => {
+  const { a, b } = await pair();
+  const before = JSON.stringify(a.s);
+  a.s.txs.push(tx('2026-11-18', -100, 'На A', 'cafe', { id: 'a1' })); a.s.envelopes.cafe = 5000; a.NZ.save(a.s);
+  const after = JSON.stringify(a.s);
+  b.s.txs.push(tx('2026-11-17', -200, 'На B', 'cafe', { id: 'b1' })); b.s.envelopes.fun = 7000; b.NZ.save(b.s);
+  await settle(a, b);
+  a.NZ.app.state = a.NZ.undoState(JSON.parse(before), JSON.parse(after), a.s); a.NZ.save(a.s);
+  await settle(a, b);
+  [a, b].forEach((d) => { same(d.s.txs.map((x) => x.id).filter((i) => !i.startsWith('rep_')), ['b1']); assert.equal(d.s.envelopes.cafe, undefined); assert.equal(d.s.envelopes.fun, 7000); });
+});
+
+test('отмена удаления и правки без обмена возвращает ровно прежнее состояние', () => {
+  const NZ = device();
+  const s = state(NZ, { txs: [tx('2026-11-01', -1, 'А', 'cafe'), tx('2026-11-01', -2, 'Б', 'cafe'), tx('2026-11-02', -3, 'В', 'cafe')], goals: [{ id: 'g1', saved: 1 }, { id: 'g2', saved: 2 }] });
+  const before = plain(s); const next = plain(s);
+  next.txs.splice(1, 1); next.goals = [{ id: 'g2', saved: 9 }]; next.profile.income = 1;
+  same(NZ.undoState(before, plain(next), next), before);
+});
+
+test('sync: удалили выписку — заменённая ею ежемесячная запись вернулась на всех устройствах', async () => {
+  const { srv, a, b } = await pair();
+  a.repeats(); await settle(a, b);
+  const bank = tx('2026-11-20', -150000, 'Аренда машины', 'c_car', { id: 'bank1', importId: 'i1' });
+  const m = a.NZ.mergeTxs(a.s.txs, [bank], a.s.repeats);
+  a.s.txs = m.kept.concat(m.added); a.s.imports = [{ id: 'i1', name: 'x', count: 1 }]; a.NZ.save(a.s); await settle(a, b);
+  same(b.s.txs.map((x) => x.id), ['bank1']);
+  a.NZ.removeImport(a.s, 'i1'); a.NZ.save(a.s); await settle(a, b);
+  const c = client(srv); await c.sync(); await settle(a, b); await c.sync();
+  [a, b, c].forEach((d) => same(d.s.txs.map((x) => x.id), ['rep_r1_2026-11']));
+});
+
+test('две ежемесячные траты с одной суммой: банк заменяет ту, что совпала по магазину', () => {
+  const NZ = device();
+  const rep = (id, merchant) => ({ id, amount: -5000, merchant, cat: 'home', day: 9, start: '2026-11-01', skip: [] });
+  const bank = () => tx('2026-11-09', -5000, 'Вода', 'home', { id: 'w' });
+  const s = state(NZ, { repeats: [rep('net', 'Интернет'), rep('wat', 'Вода')] });
+  NZ.applyRepeats(s, TODAY);
+  same(NZ.mergeTxs(s.txs, [bank()], s.repeats).kept.map((x) => x.merchant), ['Интернет']);
+  const s2 = state(NZ, { repeats: [rep('net', 'Интернет'), rep('wat', 'Вода')], txs: [bank()] });
+  NZ.applyRepeats(s2, TODAY);
+  same(s2.txs.map((x) => x.merchant).sort(), ['Вода', 'Интернет']);
+});
+
+test('повтор в «Другое» не принимает чужой перевод за свой', () => {
+  const NZ = device();
+  const s = state(NZ, { repeats: [{ id: 'g', amount: -5000, merchant: 'Аренда гаража', cat: 'other', day: 9, start: '2026-11-01', skip: [] }], txs: [tx('2026-11-08', -5000, 'Иван', 'other')] });
+  NZ.applyRepeats(s, TODAY);
+  assert.equal(s.txs.length, 2);
+});
+
+test('sync: запись с разметкой в id не принимается', async () => {
+  const srv = server(); const a = client(srv);
+  srv.sync({ cursor: 0, changes: [{ kind: 'goal', id: 'a"><img src=x>', data: { name: 'x' }, updatedAt: 1 }, { kind: 'rule', id: 'кафе у дома', data: { cat: 'cafe' }, updatedAt: 1 }] });
+  await a.sync();
+  same(a.s.goals, []); assert.equal(a.s.rules['кафе у дома'], 'cafe');
 });

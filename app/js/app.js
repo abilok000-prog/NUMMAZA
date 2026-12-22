@@ -67,7 +67,17 @@
   }
   // Снимок состояния для отмены
   const snapshot = () => JSON.stringify(S);
-  const restore = (snap) => () => { S = JSON.parse(snap); NZ.save(S); applyPrefs(); render(); };
+  // Отмена возвращает только то, что изменило само действие: за эти секунды с другого устройства могли прийти новые записи.
+  // Вызывать сразу после действия — здесь запоминается, каким стало состояние
+  const restore = (snap) => {
+    const after = snapshot();
+    return () => {
+      if (!S.session || !S.account) return; // уже вышли из аккаунта
+      S = NZ.undoState(JSON.parse(snap), JSON.parse(after), S);
+      NZ.save(S); applyPrefs(); render();
+    };
+  };
+  function dropToast() { clearTimeout(toastTimer); ui.toast = null; renderToast(); }
 
   /* ---------- Маршруты ---------- */
   const ROUTES = ['home', 'envelopes', 'numa', 'statements', 'goals', 'profile', 'recap', 'delete', 'ops'];
@@ -524,8 +534,8 @@
     const C = (c) => NZ.catName(c);
     const text = tp.kind === 'cafe' ? t('tip.cafe', tp.n, tp.pct) : tp.kind === 'cafe2' ? t('tip.cafe2', tp.n) : tp.kind === 'subs' ? t('tip.subs', tp.n, M(tp.sum)) :
       tp.kind === 'weekday' ? t('tip.weekday', t('wdPlural')[tp.day], tp.pct) : t('tip.env', C(tp.cat), M(tp.by), M(tp.amount), C(tp.from));
-    return '<div class="tip"><div class="grow"><p>' + esc(text) + '</p><div class="tip-act"><button type="button" class="link small" data-a="tipAct" data-v="' + tp.id + '">' + esc(t('tip.act.' + tp.action.replace('numa:', ''))) + '</button>' + extra + '</div></div>' +
-      '<button type="button" class="icon-btn icon-btn-sm" data-a="tipHide" data-v="' + tp.id + '" aria-label="' + esc(t('tip.hide')) + '">' + icon('close', 16) + '</button></div>';
+    return '<div class="tip"><div class="grow"><p>' + esc(text) + '</p><div class="tip-act"><button type="button" class="link small" data-a="tipAct" data-v="' + esc(tp.id) + '">' + esc(t('tip.act.' + tp.action.replace('numa:', ''))) + '</button>' + extra + '</div></div>' +
+      '<button type="button" class="icon-btn icon-btn-sm" data-a="tipHide" data-v="' + esc(tp.id) + '" aria-label="' + esc(t('tip.hide')) + '">' + icon('close', 16) + '</button></div>';
   }
   // Ближайшие списания: нажатие открывает рассрочку или ежемесячную операцию (там её можно остановить)
   function upcomingCard(list) {
@@ -657,7 +667,7 @@
     const lastTx = last ? S.txs.filter((x) => x.importId === last.id).sort((a, b) => a.confidence - b.confidence).slice(0, 8) : [];
     return '<header class="page-head"><h1 class="h2">' + esc(t('st.title')) + '</h1></header>' + pushCard() + importBlock(false) +
       (lastTx.length ? '<section class="card"><h2 class="h3">' + esc(t('st.txH')) + '</h2><p class="small muted">' + esc(t('st.fix')) + '</p><ul class="list">' + lastTx.map(txRow).join('') + '</ul><a class="link" href="#ops">' + esc(t('st.allOps')) + '</a></section>' : '') +
-      (hist.length ? '<section class="card"><h2 class="h3">' + esc(t('st.hist')) + '</h2><ul class="list">' + hist.map((h) => '<li class="li">' + icon('file') + '<span class="grow"><b>' + esc(h.name) + '</b><span class="small muted">' + esc(t('c.ops', h.count) + ' · ' + NZ.fmtDate(h.from) + ' — ' + NZ.fmtDate(h.to)) + '</span></span><button type="button" class="btn btn-sm" data-a="rmImport" data-v="' + h.id + '">' + esc(t('st.rm')) + '</button></li>').join('') + '</ul></section>' : '');
+      (hist.length ? '<section class="card"><h2 class="h3">' + esc(t('st.hist')) + '</h2><ul class="list">' + hist.map((h) => '<li class="li">' + icon('file') + '<span class="grow"><b>' + esc(h.name) + '</b><span class="small muted">' + esc(t('c.ops', h.count) + ' · ' + NZ.fmtDate(h.from) + ' — ' + NZ.fmtDate(h.to)) + '</span></span><button type="button" class="btn btn-sm" data-a="rmImport" data-v="' + esc(h.id) + '">' + esc(t('st.rm')) + '</button></li>').join('') + '</ul></section>' : '');
   }
   /* ---------- Траты из уведомлений банка (только в Android-приложении) ---------- */
   // Есть ли автоимпорт в этой сборке: в обычном APK (1.3.1+) его нет — Play Защита блокирует такие приложения.
@@ -1050,7 +1060,7 @@
     authMode(el) { ui.authMode = el.dataset.v; ui.authErr = {}; render(); },
     pwToggle() { const v = document.getElementById('a-pw').value; ui.pwShow = !ui.pwShow; render(); const p = document.getElementById('a-pw'); p.value = v; p.focus(); },
     forgot() { openSheet('forgot'); },
-    resetAll() { NZ.wipe(); S = NZ.defaultState(); ui.sheet = null; ui.authMode = 'up'; location.hash = ''; render(); toast(t('auth.resetDone')); },
+    resetAll() { dropToast(); NZ.wipe(); S = NZ.defaultState(); ui.sheet = null; ui.authMode = 'up'; location.hash = ''; render(); toast(t('auth.resetDone')); },
     onbNext, onbBack() { S.profile.onbStep = Math.max(0, (S.profile.onbStep || 0) - 1); commit(); },
     onbSkip() { finishOnb(); },
     onbGoal(el) { const amt = document.getElementById('o-gamt'); const mo = document.getElementById('o-gm'); ui.onbGoalMonths = mo ? mo.value : ui.onbGoalMonths; ui.onbGoal = +el.dataset.v; ui.onbGoalAmt = null; render(); },
@@ -1086,11 +1096,12 @@
       const before = snapshot();
       const cat = el.dataset.v;
       const always = ui.sheetData.always !== false && x.source !== 'manual';
+      const own = x.source === 'repeat'; // своя ежемесячная запись: правило для магазина не нужно, иначе заденет чужие операции
       x.cat = cat; x.confidence = 1;
       const rep = always && NZ.repeatOf(S, x);
       if (rep) rep.cat = cat; // «всегда так» — и для следующих месяцев
       let msg = t('catS.changed');
-      if (always) {
+      if (always && !own) {
         const k = NZ.merchantKey(x.raw);
         S.rules[k] = cat;
         S.txs.forEach((y) => { if (!y.own && NZ.merchantKey(y.raw) === k && Math.sign(y.amount) === Math.sign(x.amount)) { y.cat = cat; y.confidence = 1; } });
@@ -1151,7 +1162,7 @@
     },
     ruleDel(el) { const before = snapshot(); delete S.rules[el.dataset.v]; NZ.save(S); render(); toast(t('catS.changed'), restore(before)); },
     async logout(el) {
-      if (!SERVER() || !S.account || !S.account.server) { S.session = false; ui.authMode = 'in'; commit(); return; }
+      if (!SERVER() || !S.account || !S.account.server) { dropToast(); S.session = false; ui.authMode = 'in'; commit(); return; }
       if (S.sync && S.sync.outbox.length && !(el && el.dataset && el.dataset.force)) {
         await NZ.sync.run();
         if (S.sync.outbox.length) {
@@ -1161,6 +1172,7 @@
       }
       const login = S.account.login;
       await NZ.api.logout();
+      dropToast();
       const keep = { lang: S.profile.lang, theme: S.profile.theme };
       S = NZ.defaultState(); S.profile.lang = keep.lang; S.profile.theme = keep.theme;
       NZ.syncResetBase(S);
@@ -1294,7 +1306,7 @@
     get state() { return S; }, set state(v) { S = v; }, render, ui, A, pullShared,
     // помощники для money.js / more.js
     openSheet, closeSheet, renderSheet, langSwitch, avatarHtml: (size, who) => NZ.avatarHtml(size, who), toast, snapshot, restore, commit, go, goBack, onBack, prevScreen, canSwipeBack, reducedMotion, esc, icon, M, t, txRow, SERVER, serverAuthDone,
-    onSessionExpired() { ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
+    onSessionExpired() { dropToast(); ui.authMode = 'in'; ui.authLogin = S.account ? S.account.login : ''; ui.authErr = { form: t('auth.expired') }; render(); }
   };
   Object.assign(NZ.app, { calendarCard, addTabs, keypad });
   if (SERVER() && S.session && S.sync) setTimeout(() => NZ.sync.run(), 300);

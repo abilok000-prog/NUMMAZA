@@ -66,6 +66,7 @@
   function apply(s, changes) {
     let changed = 0;
     changes.forEach((c) => {
+      if (c.kind !== 'rule' && !/^[\w:.-]+$/.test(c.id)) return; // id попадает в разметку: чужих символов в нём не бывает
       const key = c.kind + ':' + c.id;
       const mine = s.sync.outbox.find((o) => o.kind === c.kind && o.id === c.id);
       if (mine && mine.updatedAt > c.updatedAt) return; // наше изменение новее — оно уйдёт на сервер
@@ -117,8 +118,10 @@
       let more = true;
       while (more) {
         const s = NZ.app.state;
+        // Версия 1.5 пропускала свои категории и повторы, но курсор сдвигала — после обновления один раз берём всё заново
+        if ((s.sync.v || 0) < 16) { s.sync.v = 16; s.sync.cursor = 0; }
         const sent = s.sync.outbox.slice(0, 500);
-        const r = await NZ.api.sync({ cursor: s.sync.cursor || 0, changes: sent });
+        const r = await NZ.api.sync({ cursor: s.sync.cursor || 0, changes: sent, v: 2 });
         const cur = NZ.app.state; // за время запроса состояние могло смениться (например, «Отменить»)
         if (!cur.sync) return { skipped: true };
         cur.sync.outbox = cur.sync.outbox.filter((o) => !sent.some((x) => x.kind === o.kind && x.id === o.id && x.updatedAt === o.updatedAt));
