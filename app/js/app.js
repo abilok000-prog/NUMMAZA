@@ -72,7 +72,7 @@
   /* ---------- Маршруты ---------- */
   const ROUTES = ['home', 'envelopes', 'numa', 'statements', 'goals', 'profile', 'recap', 'delete', 'ops'];
   const TABS = [['home', 'house'], ['envelopes', 'env'], ['numa', 'chat'], ['goals', 'flag'], ['ops', 'list']];
-  const PARENT = { statements: 'ops', wallet: 'profile', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
+  const PARENT = { statements: 'ops', wallet: 'home', family: 'profile', delete: 'profile' }; // куда ведёт «назад», если экран открыт сразу по ссылке
   const parentOf = (r) => PARENT[r] || 'home';
   // Семья живёт только на сервере: без него (или с локальным аккаунтом) этого экрана нет
   const allowed = (r) => (r === 'family' && (!SERVER() || (S.account && !S.account.server)) ? 'home' : r);

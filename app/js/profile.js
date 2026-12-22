@@ -65,7 +65,7 @@
       '<section class="card stack-14"><h2 class="small muted">' + esc(t('prof.appearance')) + '</h2><div class="field"><span>' + esc(t('c.theme')) + '</span><div class="seg seg-full" role="group" aria-label="' + esc(t('c.theme')) + '">' + theme + '</div></div><div class="field"><span>' + esc(t('c.lang')) + '</span>' + app().langSwitch().replace('seg-sm', 'seg-full') + '</div></section>' +
       EXT.notifCard() +
       EXT.profileCards.map((f) => f()).join('') +
-      '<section class="card stack-10"><h2 class="small muted">' + esc(t('prof.data')) + '</h2>' +
+      '<section class="card">' +
       (serverOn() ? '<a class="li li-link" href="#family"><span class="grow">' + esc(t('fam.title')) + (fam ? ' · ' + esc(fam.name) : '') + '</span>' + icon('chev', 16) + '</a>' : '') +
       '<button type="button" class="li li-link" data-a="myData"><span class="grow">' + esc(t('me.data')) + '</span>' + icon('chev', 16) + '</button></section>' +
       '<button type="button" class="btn btn-lg btn-danger-t" data-a="logout">' + esc(t('prof.logout')) + '</button>' +
