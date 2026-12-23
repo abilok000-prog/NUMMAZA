@@ -17,8 +17,13 @@ services:
       # Базу Render не создаём: бесплатная удаляется через 30 дней.
       - key: DATABASE_URL
         sync: false
-      # Письма с кодом (восстановление пароля, подтверждение почты) через Brevo, см. docs/EMAIL.md.
-      # Без BREVO_API_KEY и MAIL_FROM код пишется только в лог сервера.
+      # Письма с кодом (восстановление пароля, подтверждение почты) см. docs/EMAIL.md. Хватает одного способа.
+      # Способ 1: свой Gmail через Google Apps Script
+      - key: GMAIL_SCRIPT_URL
+        sync: false
+      - key: GMAIL_SCRIPT_SECRET
+        sync: false
+      # Способ 2: Brevo (если заданы оба способа, работает он)
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
