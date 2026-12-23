@@ -254,7 +254,7 @@ export function authRouter(db, opts = {}) {
     const stored = await putCode(db, 'reset_codes', 'login', { login: lg, user_id: email ? user.id : null, code_hash: email ? codeHash(lg, code) : sha256(newToken()) },
       't.user_id IS NULL AND EXCLUDED.user_id IS NOT NULL'); // почту только что добавили — «пустая» строка письму не мешает
     if (stored && email && mailer) {
-      // не ждём Brevo: ни ошибка, ни задержка не должны отличать существующий аккаунт
+      // не ждём почту: ни ошибка, ни задержка не должны отличать существующий аккаунт
       Promise.resolve()
         .then(() => mailer.send({ to: email, ...resetEmail(pickLang(lang), user.name, code) }))
         .catch((e) => console.error('mail', e.message));

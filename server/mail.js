@@ -1,28 +1,64 @@
-// Отправка писем через Brevo (бесплатно до 300 писем в день, отправитель — ваш проверенный адрес, свой домен не нужен).
-//   BREVO_API_KEY  — ключ API (Brevo → SMTP & API → API Keys)
-//   MAIL_FROM      — адрес отправителя, подтверждённый в Brevo (Senders)
-//   MAIL_FROM_NAME — имя отправителя (по умолчанию NUMMAZA)
-// Без ключа письмо только пишется в лог сервера (разработка).
+// Отправка писем. Два способа, хватает одного:
+//   Gmail — через свой скрипт Google Apps Script (docs/gmail-script.gs, около 100 писем в день):
+//     GMAIL_SCRIPT_URL    — адрес веб-приложения, https://script.google.com/macros/s/…/exec
+//     GMAIL_SCRIPT_SECRET — тот же ключ, что в свойствах скрипта (SECRET)
+//   Brevo:
+//     BREVO_API_KEY  — ключ API (Brevo → SMTP & API → API Keys)
+//     MAIL_FROM      — адрес отправителя, подтверждённый в Brevo (Senders)
+//     MAIL_FROM_NAME — имя отправителя (по умолчанию NUMMAZA)
+// Если заданы оба, работает Brevo. Без настроек письмо с кодом пишется в лог только при разработке.
 
-export function createMailer(env = process.env) {
-  const key = env.BREVO_API_KEY;
-  const from = env.MAIL_FROM;
-  const name = env.MAIL_FROM_NAME || 'NUMMAZA';
+const GMAIL_URL_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+
+export function createMailer(env = process.env, fetchFn = fetch) {
+  const val = (k) => String(env[k] || '').trim();
+  const name = val('MAIL_FROM_NAME') || 'NUMMAZA';
+  const brevo = val('BREVO_API_KEY') && val('MAIL_FROM');
+  const url = val('GMAIL_SCRIPT_URL');
+  const secret = val('GMAIL_SCRIPT_SECRET');
+  const gmail = !brevo && !!secret && GMAIL_URL_RE.test(url);
+  const live = !!(env.RENDER || env.DATABASE_URL || env.NODE_ENV === 'production');
+  if (!brevo && !gmail && (url || secret)) {
+    console.error('mail gmail: ' + (!url || !secret ? 'нужны обе переменные, GMAIL_SCRIPT_URL и GMAIL_SCRIPT_SECRET' : 'GMAIL_SCRIPT_URL должен начинаться с https://script.google.com/macros/s/ и кончаться на /exec'));
+  }
+
+  async function viaBrevo({ to, subject, text, html }) {
+    const res = await fetchFn('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': val('BREVO_API_KEY'), 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { email: val('MAIL_FROM'), name }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) throw new Error('brevo ' + res.status + ' ' + (await res.text()).slice(0, 200));
+    return { sent: true };
+  }
+
+  // Apps Script всегда отвечает 302 → 200, даже при ошибке: успех только ok:true в JSON.
+  // Ключ идёт в теле, а не в адресе: при переходе по 302 тело не пересылается.
+  async function viaGmail({ to, subject, text, html }) {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret, to, subject, text, html, name }),
+      signal: AbortSignal.timeout(25000)
+    });
+    const raw = await res.text();
+    let body = null;
+    try { body = JSON.parse(raw); } catch { /* страница входа или ошибки Google */ }
+    if (!res.ok || !body) throw new Error(`gmail ${res.status} not_json: проверьте доступ «Все» (Anyone) у веб-приложения`);
+    if (body.ok !== true) throw new Error('gmail ' + String(body.error || 'unknown').slice(0, 200));
+    return { sent: true };
+  }
+
   return {
-    enabled: !!(key && from),
-    async send({ to, subject, text, html }) {
-      if (!key || !from) {
-        console.log(`[mail:dev] → ${to} | ${subject}\n${text}`);
-        return { dev: true };
-      }
-      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ sender: { email: from, name }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!res.ok) throw new Error('brevo ' + res.status + ' ' + (await res.text()).slice(0, 200));
-      return { sent: true };
+    enabled: !!(brevo || gmail),
+    async send(mail) {
+      if (brevo) return viaBrevo(mail);
+      if (gmail) return viaGmail(mail);
+      // код из письма — это доступ к аккаунту: в лог рабочего сервера он не попадает
+      if (live) console.log('[mail:off] письмо не отправлено: почта не настроена, см. docs/EMAIL.md');
+      else console.log(`[mail:dev] → ${mail.to} | ${mail.subject}\n${mail.text}`);
+      return { dev: true };
     }
   };
 }

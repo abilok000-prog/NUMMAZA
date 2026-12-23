@@ -91,7 +91,7 @@ cd server && npm install && npm run dev
 
 Переменные окружения: `DATABASE_URL` (PostgreSQL), `PORT`, `ALLOWED_ORIGINS` (другие сайты, которым можно обращаться к API), `ALLOW_FILE_ORIGIN=0` (запретить запросы из Android-приложения).
 
-Почта и push (необязательно): `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME` — письма с кодом для восстановления пароля; `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — push-напоминания. Как получить — `docs/EMAIL.md`. Без них код восстановления пишется в лог сервера, а push на сайте выключен.
+Почта и push (необязательно): `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET` (Gmail) или `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME` (Brevo) — письма с кодом для восстановления пароля; `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — push-напоминания. Как получить — `docs/EMAIL.md`. Без них письма не уходят (код виден в логе только при разработке, на рабочем сервере — нет), а push на сайте выключен.
 
 Numa на ИИ (необязательно): `GROQ_API_KEY`, `GROQ_MODEL` (по умолчанию `openai/gpt-oss-120b`) или `GEMINI_API_KEY`, `GEMINI_MODEL` (по умолчанию `gemini-3.5-flash-lite`); если заданы оба ключа — используется Groq. Подробнее — `docs/AI.md`.
 
