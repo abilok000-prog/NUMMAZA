@@ -329,6 +329,17 @@ public class MainActivity extends Activity {
         // Могли включить уведомления в настройках — веб-приложение обновит карточку и план напоминаний
         if (web != null) web.evaluateJavascript("window.NZ && NZ.onNotifPermission && NZ.onNotifPermission()", null);
         if (updater != null) updater.checkAsync(false, notifyUpdate);
+        // Даём системе 3 секунды подключить сервис самой; не подключила — просим заново и забираем пропущенное из шторки
+        if (web != null && BuildInfo.BANK_NOTIF && !BankNotificationService.connected) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() { BankNotificationService.reconnect(getApplicationContext()); }
+            }, 3000);
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() { js("NZ.onNativeResume && NZ.onNativeResume()"); }
+            }, 6000);
+        }
     }
 
     /** Мост для JavaScript: window.NummazaNative.share(text), takeSharedFile(), уведомления банков */

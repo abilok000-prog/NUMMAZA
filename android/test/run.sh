@@ -67,3 +67,10 @@ JS
 node "$W/push.cjs" "$ROOT" "$W/push.tsv"
 javac -encoding UTF-8 -nowarn -cp "$W/cls$SEP$JSON" -d "$W/cls" "$ROOT/android/src/kz/nummaza/app/BankParse.java" "$ROOT/android/src/kz/nummaza/app/WidgetData.java" "$TEST/WidgetTest.java"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$W/cls$SEP$JSON" kz.nummaza.app.WidgetTest "$W/push.tsv"
+
+
+# Сервис уведомлений банка: свои заглушки, отдельная папка классов
+mkdir -p "$W/cls2"
+S="$ROOT/android/src/kz/nummaza/app"
+javac -encoding UTF-8 -nowarn -cp "$JSON" -d "$W/cls2" $(find "$TEST/fake" "$TEST/fake-notif" -name '*.java') "$S/BankNotificationService.java" "$S/BankInbox.java" "$S/BankParse.java" "$S/WidgetData.java" "$TEST/WidgetTest.java" "$TEST/BankListenTest.java"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$W/cls2$SEP$JSON" kz.nummaza.app.BankListenTest
