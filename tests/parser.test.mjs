@@ -18,6 +18,10 @@ const parse = (lines, rules) => NZ.parseLines([].concat(lines), rules || {}).txs
 const show = (lines) => parse(lines).map((t) => [t.date, t.amount, t.op, t.raw]);
 const MAG = [['2024-10-05', -2650, 'buy', 'MAGNUM ASTANA']];
 
+console.log('0. Настоящее уведомление Kaspi');
+const kp = NZ.parsePush({ pkg: 'kz.kaspi.mobile', title: 'Kaspi Gold', text: 'Покупка: 550 ₸\nIP AYSULTAN\nДоступно: 6 983 ₸', time: 1e12 }, {});
+eq([kp.amount, kp.raw, kp.op, kp.bank], [-550, 'IP AYSULTAN', 'buy', 'Kaspi'], 'покупка: сумма и магазин, без остатка');
+
 console.log('1. Повторы при загрузке');
 const bus = ['05.10.24 - 120,00 ₸ Покупка ONAY', '05.10.24 - 120,00 ₸ Покупка ONAY', '06.10.24 - 120,00 ₸ Покупка ONAY'];
 const m1 = NZ.mergeTxs([], parse(bus));

@@ -1,6 +1,10 @@
 package kz.nummaza.app;
 
 import android.app.Notification;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -14,13 +18,46 @@ import android.service.notification.StatusBarNotification;
 public class BankNotificationService extends NotificationListenerService {
     private static final String PREFS = "bank_seen";
 
+    /** Подключён ли сервис к системе сейчас. Процесс убит → снова false */
+    static volatile boolean connected;
+
+    /**
+     * Доступ включён, но система не подключила сервис (так бывает на Xiaomi и после обновления APK): просим подключить заново.
+     * Один requestRebind не помогает: система игнорирует его, если до этого не было requestUnbind.
+     */
+    static void reconnect(Context ctx) {
+        if (connected || !BuildInfo.BANK_NOTIF || !BankInbox.enabled(ctx)) return;
+        try {
+            ComponentName me = new ComponentName(ctx, BankNotificationService.class);
+            if (Build.VERSION.SDK_INT >= 34) {
+                // Выключать компонент здесь нельзя: Android 15 при этом забирает доступ к уведомлениям
+                try { requestUnbind(me); } finally { requestRebind(me); }
+            } else {
+                PackageManager pm = ctx.getPackageManager();
+                try {
+                    pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                } finally {
+                    pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+                }
+            }
+        } catch (Exception | LinkageError ignored) { }
+    }
+
+    @Override
+    public void onListenerDisconnected() { connected = false; }
+
     /** Телефон перезапустил сервис: забираем уведомления, пришедшие без нас и ещё висящие в шторке */
     @Override
     public void onListenerConnected() {
+        connected = true;
         try {
             long last = Long.parseLong(getSharedPreferences(PREFS, MODE_PRIVATE).getString("last", "0"));
             StatusBarNotification[] all = getActiveNotifications();
-            if (last == 0 || all == null) return; // первый запуск: старые покупки не добавляем
+            if (last == 0) { // первый запуск: старые покупки не добавляем, но запоминаем, с какого момента считать
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("last", Long.toString(System.currentTimeMillis())).apply();
+                return;
+            }
+            if (all == null) return;
             for (StatusBarNotification n : all) if (n.getPostTime() > last) onNotificationPosted(n);
         } catch (Exception ignored) { }
     }

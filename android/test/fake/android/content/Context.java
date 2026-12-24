@@ -19,6 +19,9 @@ public abstract class Context {
             }
         };
     }
+    public String getPackageName() { return "kz.nummaza.app"; }
+    public ContentResolver getContentResolver() { return new ContentResolver(); }
+    public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); }
     public File getFilesDir() { return filesDir; }
     public android.content.res.AssetManager getAssets() { return new android.content.res.AssetManager(); }
 }
